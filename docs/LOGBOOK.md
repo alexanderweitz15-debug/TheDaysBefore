@@ -255,3 +255,7 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-03 20:28 | M6 | hauptagent | ENTSCHEIDUNG | Konter-Ziele: viral MG, bakteriell ABC, Pilz Flammen, parasitär Scharfschützen, chemisch Mörser | docs/DECISIONS.md | -
 2026-12-03 20:28 | M6 | sim-engine | AUFTRAG | Konter-Balance mit Headless-Vergleich je Familie, Mutation reproduzierbar (frischer Agent) | src/sim/ src/data/ bench/ | -
 2026-12-03 20:32 | M5c | hauptagent | CI | Pages-CI grün (test fast/slow, build, deploy), M5c live | .github/workflows/pages.yml | run 47196440066
+2026-12-03 21:13 | M5 | qa-review | ABNAHME | Durchlauf 2 NICHT bestanden: Totalverlust = Stranded-Sieg (Lektionen), L1 ohne Vorwissen kaum gewinnbar, Tutorial springt auf 1/12; Pause/Speichern/Laden/Auswertung/Regimenter bestanden | docs/progress/M5.md | 3 Blocker
+2026-12-03 21:13 | M5 | hauptagent | ENTSCHEIDUNG | Stranded nur mit >= 1 lebendem Menschen; Totalverlust in Lektion = Lektion gescheitert mit Wiederholen, nie Sieg; Halten zählt erst ab Ausbruch | docs/DECISIONS.md | -
+2026-12-03 21:13 | M5 | sim-helfer | AUFTRAG | Stranded ohne Menschen kein Sieg, Lektion-Totalverlust = Scheitern, Halten erst ab Ausbruch (Sonnet) | src/sim/outcome/ | -
+2026-12-03 21:13 | M5 | gameplay-ui | AUFTRAG | Tutorial L1 Kosten/Richtung/Kapazität, stepIndex-Sprung, L1 Schritt 2, Ausbau Stufe 4, Regimentsliste 6, Lektion-Scheitern-Dialog (Sonnet) | src/ui/ src/data/tutorial/ | -

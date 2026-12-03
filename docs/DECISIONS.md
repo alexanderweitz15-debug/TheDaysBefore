@@ -35,3 +35,8 @@ GDD 8 nennt Feuer bei drei Familien. Damit "jede Familie hat einen anderen beste
 - Parasitär: Scharfschützen (Distanz, Kontakt ist zu gefährlich)
 - Chemisch: Mörser (Sprengstoff)
 Feuer bleibt bei bakteriell/parasitär wirksam, nur nicht bestes Mittel. Nanotech folgt in M13.
+
+## 2026-12-03 Stranded-Sieg und Lektionen (Befund Durchlauf 2)
+- "Horde abgeschnitten" setzt mindestens einen lebenden Menschen (Zivilist oder Soldat) voraus. Ohne Menschen nie Sieg.
+- Unverlierbare Lektionen: Totalverlust beendet die Lektion als gescheitert (Debrief mit Wiederholen), nicht als Sieg und nicht als erledigt.
+- Ziel "Halten" zählt erst ab Ausbruch.
