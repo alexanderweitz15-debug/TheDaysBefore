@@ -53,6 +53,8 @@ export class Structures {
   readonly until = new Int32Array(MAX_STRUCTURES);
   /** Tick an engineer last worked on it. */
   readonly workedAt = new Int32Array(MAX_STRUCTURES).fill(-1);
+  /** Armor lost to acid (GDD 8 acid spitter); hashed with the extended state. */
+  readonly corrosion = new Float32Array(MAX_STRUCTURES);
   highWater = 0;
   nextId = 1;
   /** Bumped when structures are added, removed or change state/flag (host resends the views). */
@@ -63,11 +65,19 @@ export class Structures {
   pathHandled = 0;
   /** Set when agents may stand in newly blocked cells. */
   evictPending = false;
-  readonly depotRadius = STRUCTURE_RULES.depotRadiusM;
+  /** Depot resupply radius (research may extend it). */
+  depotRadius: number = STRUCTURE_RULES.depotRadiusM;
   /** Scratch for rasterizing (cells.ts). */
   readonly tmp = new Int32Array(MAX_CELLS * 4);
   /** Raster of a whole line edge (placeBlockedEdge). */
   private lineTmp = new Int32Array(0);
+  /** Scratch: walls a gate is set into. */
+  private readonly gateWalls = new Int32Array(8);
+  /** Dry run of a perimeter: pieces are priced, their cells marked -2 in structAt (restored afterwards). */
+  private dry = false;
+  private dryMoney = 0;
+  private dryMaterial = 0;
+  private readonly dryCells: number[] = [];
 
   count(): number {
     let k = 0;
@@ -96,7 +106,32 @@ export class Structures {
     this.ringCount[i] = 0;
     this.until[i] = 0;
     this.workedAt[i] = -1;
+    this.corrosion[i] = 0;
     return i;
+  }
+
+  /**
+   * PlaceWallPerimeter: a closed polygon (at least 4 points) of wall or barricade along every edge including the
+   * closing one; the usual line rules apply (free cells only, buildings close gaps, built pieces are paid).
+   */
+  placePerimeter(s: SimState, kind: unknown, pts: unknown): number {
+    if ((kind !== 'wall' && kind !== 'barricade') || !Array.isArray(pts) || pts.length < 8) return 0;
+    const n = pts.length - (pts.length % 2);
+    const ring = pts.slice(0, n) as number[];
+    if (ring[n - 2] !== ring[0] || ring[n - 1] !== ring[1]) ring.push(ring[0] as number, ring[1] as number);
+    if (ring.length < 10) return 0;
+    // All or nothing: price the pieces that would really be built (free cells only), refuse if short.
+    this.dry = true;
+    this.dryMoney = 0;
+    this.dryMaterial = 0;
+    this.dryCells.length = 0;
+    const pieces = this.place(s, kind, ring, 0);
+    this.dry = false;
+    for (const c of this.dryCells) s.structAt[c] = -1;
+    this.dryCells.length = 0;
+    if (pieces === 0 || pieces > this.free()) return 0;
+    if (!s.eco.afford(s.counters.budget, this.dryMoney, this.dryMaterial)) return 0;
+    return this.place(s, kind, ring, 0);
   }
 
   /** PlaceStructure (refused if any point is off the map; lines build only their free stretches). Returns the number of structures created (lines: segments). */
@@ -153,7 +188,7 @@ export class Structures {
   private placeSegment(s: SimState, k: number, ax: number, ay: number, bx: number, by: number): number {
     const lenM = Math.max(s.cellM, Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)));
     s.eco.quote(k, (SPEC[k] as (typeof SPEC)[number]).cost, lenM);
-    if (!s.eco.canPayQuote(s.counters.budget)) return -1;
+    if (!this.dry && !s.eco.canPayQuote(s.counters.budget)) return -1;
     const m = rasterLine(s, ax, ay, bx, by, this.tmp);
     let free = 0;
     for (let q = 0; q < m; q++) {
@@ -253,6 +288,16 @@ export class Structures {
     const spec = SPEC[k] as (typeof SPEC)[number];
     const lenM = Math.max(s.cellM, Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)));
     const cost = s.eco.quote(k, spec.cost, lenM);
+    if (this.dry) {
+      this.dryMoney += s.eco.quoteBudget;
+      this.dryMaterial += s.eco.quoteMaterial;
+      for (let q = 0; q < Math.min(m, MAX_CELLS); q++) {
+        const c = this.tmp[q] as number;
+        s.structAt[c] = -2;
+        this.dryCells.push(c);
+      }
+      return 1;
+    }
     if (!s.eco.canPayQuote(s.counters.budget)) return -1;
     const i = this.alloc();
     if (i < 0) return -1;
@@ -261,7 +306,7 @@ export class Structures {
     this.setShape(i, ax, ay, bx, by, 0);
     this.lengthM[i] = lenM;
     this.cost[i] = cost;
-    this.maxHp[i] = spec.hp * lenM;
+    this.maxHp[i] = spec.hp * lenM * s.research.structureHpFactor;
     this.hp[i] = this.maxHp[i] as number;
     this.buildS[i] = spec.buildS * lenM;
     claimCells(s, this, i, Math.min(m, MAX_CELLS));
@@ -282,8 +327,22 @@ export class Structures {
       const hy = (sinU(a) * spec.sizeM) / 2;
       m = rasterLine(s, x - hx, y - hy, x + hx, y + hy, this.tmp);
     } else if (!POINTLESS(k)) m = rasterDisc(s, x, y, spec.sizeM, this.tmp);
-    for (let q = 0; q < m; q++) if (!this.canClaim(s, this.tmp[q] as number)) return false;
     if (m > MAX_CELLS) return false;
+    // A gate may replace the stretch of an existing wall it is set into (the rest of the wall stays).
+    let walls = 0;
+    for (let q = 0; q < m; q++) {
+      const c = this.tmp[q] as number;
+      if (this.canClaim(s, c)) continue;
+      const o = s.structAt[c] as number;
+      if (k !== SK.gate || o < 0 || this.kind[o] !== SK.wall || this.state[o] === SS_DESTROYED) return false;
+      let seen = false;
+      for (let w = 0; w < walls; w++) if (this.gateWalls[w] === o) seen = true;
+      if (!seen && walls < this.gateWalls.length) this.gateWalls[walls++] = o;
+    }
+    if (walls > 0 && this.free() < 2 * walls + 1) return false;
+    const gateCells = this.tmp.slice(0, m);
+    for (let w = 0; w < walls; w++) this.splitWall(s, this.gateWalls[w] as number, gateCells);
+    this.tmp.set(gateCells);
     const i = this.alloc();
     if (i < 0) return false;
     s.counters.budget -= s.eco.payQuote();
@@ -298,6 +357,78 @@ export class Structures {
     else claimCells(s, this, i, m);
     this.version++;
     return true;
+  }
+
+  /** Free structure slots. */
+  private free(): number {
+    let f = 0;
+    for (let i = 0; i < this.alive.length; i++) if (!this.alive[i]) f++;
+    return f;
+  }
+
+  /**
+   * Removes wall w and rebuilds its stretches outside `skip` (the gate cells) at no cost, keeping state, health
+   * share and price share, so a gate can sit in an existing wall.
+   */
+  private splitWall(s: SimState, w: number, skip: Int32Array): void {
+    const b = w * 4;
+    const ax = this.shape[b] as number;
+    const ay = this.shape[b + 1] as number;
+    const bx = this.shape[b + 2] as number;
+    const by = this.shape[b + 3] as number;
+    const state = this.state[w] as number;
+    const hpShare = (this.hp[w] as number) / Math.max(1e-9, this.maxHp[w] as number);
+    const progress = this.progress[w] as number;
+    const costPerM = (this.cost[w] as number) / Math.max(s.cellM, this.lengthM[w] as number);
+    const k = this.kind[w] as number;
+    const tick = s.tick;
+    this.remove(s, w, tick);
+    const raster = this.edgeRaster(s);
+    const m = rasterLine(s, ax, ay, bx, by, raster);
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+    const pad = len2 > 0 ? s.cellM / 2 / Math.sqrt(len2) : 0;
+    const usable = (c: number): boolean => this.canClaim(s, c) && !skip.includes(c);
+    let q = 0;
+    while (q < m) {
+      if (!usable(raster[q] as number)) {
+        q++;
+        continue;
+      }
+      let r = 0;
+      while (q < m && r < MAX_CELLS && usable(raster[q] as number)) this.tmp[r++] = raster[q++] as number;
+      let t0 = 0;
+      let t1 = 1;
+      if (len2 > 0) {
+        t0 = Math.max(0, this.along(s, this.tmp[0] as number, ax, ay, dx, dy, len2) - pad);
+        t1 = Math.min(1, this.along(s, this.tmp[r - 1] as number, ax, ay, dx, dy, len2) + pad);
+      }
+      const i = this.alloc();
+      if (i < 0) return;
+      const spec = SPEC[k] as (typeof SPEC)[number];
+      const x0 = ax + dx * t0;
+      const y0 = ay + dy * t0;
+      const x1 = ax + dx * t1;
+      const y1 = ay + dy * t1;
+      const lenM = Math.max(s.cellM, Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)));
+      this.kind[i] = k;
+      this.setShape(i, x0, y0, x1, y1, 0);
+      this.lengthM[i] = lenM;
+      this.cost[i] = Math.floor(costPerM * lenM);
+      this.maxHp[i] = spec.hp * lenM * s.research.structureHpFactor;
+      this.hp[i] = (this.maxHp[i] as number) * hpShare;
+      this.buildS[i] = spec.buildS * lenM;
+      claimCells(s, this, i, r);
+      if (state === SS_DONE) {
+        this.state[i] = SS_DONE;
+        this.progress[i] = 1;
+        this.applyFootprint(s, i, true, tick);
+      } else {
+        this.state[i] = state;
+        this.progress[i] = progress;
+      }
+    }
   }
 
   private setShape(i: number, ax: number, ay: number, bx: number, by: number, rot: number): void {
@@ -393,7 +524,9 @@ export class Structures {
   /** Damage with armor; destroys at 0 HP. */
   damage(s: SimState, i: number, amount: number, tick: number): void {
     if (!this.alive[i] || this.state[i] === SS_DESTROYED) return;
-    const hp = (this.hp[i] as number) - amount * (1 - (SK_ARMOR[this.kind[i] as number] as number));
+    const armor = SK_ARMOR[this.kind[i] as number] as number;
+    const c = this.corrosion[i] as number;
+    const hp = (this.hp[i] as number) - amount * (1 - (c > 0 ? Math.max(0, armor - c) : armor));
     this.hp[i] = hp;
     if (hp > 0) return;
     // Destroyed by damage (not by own charges): the debrief's first wall lost.
@@ -414,6 +547,15 @@ export class Structures {
   }
 
   /** Nearest finished structure of `kind` within r, or -1. */
+  /** Finished structures of `kind`. */
+  countDone(kind: StructureKind): number {
+    const k = SK[kind];
+    let m = 0;
+    for (let i = 0; i < this.highWater; i++)
+      if (this.alive[i] && this.kind[i] === k && this.state[i] === SS_DONE) m++;
+    return m;
+  }
+
   nearestDone(_s: SimState, kind: StructureKind, x: number, y: number, r: number): number {
     const k = SK[kind];
     let best = -1;

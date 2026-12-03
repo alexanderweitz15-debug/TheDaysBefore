@@ -39,6 +39,7 @@ export function damageUnit(s: SimState, u: number, damage: number, byZombie: boo
   const U = s.units;
   const p = U.pool;
   if (!p.alive[u] || damage <= 0) return;
+  if (byZombie) s.result.lastHarm = s.tick;
   const t = p.kind[u] as number;
   const d =
     (U.garrison[u] as number) >= 0
@@ -59,6 +60,7 @@ function setMembers(s: SimState, u: number, left: number, risable: boolean): voi
   const old = U.members[u] as number;
   if (left >= old) return;
   const lost = old - left;
+  s.result.lastHarm = s.tick;
   const x = p.posX[u] as number;
   const y = p.posY[u] as number;
   s.counters.soldiersLost += lost;
@@ -96,6 +98,7 @@ export function infectMember(s: SimState, u: number): void {
   const k = U.infCount[u] as number;
   if (k >= (U.members[u] as number)) return;
   U.infTurn[u * U.maxSize + k] = s.tick + s.outbreak.incubationTicks(s.rng);
+  s.result.lastHarm = s.tick;
   U.infCount[u] = k + 1;
 }
 

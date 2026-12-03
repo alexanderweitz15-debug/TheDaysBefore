@@ -113,6 +113,7 @@ export function garrisonPressure(s: SimState, tick: number): void {
     O.pressedAt[b] = tick;
     const count = zombiesAround(s, b);
     if (count === 0) continue;
+    s.result.lastHarm = tick;
     const loss = (count * STRUCTURE_RULES.pressureDpsPerZombie * PRESSURE_DT) / buildingHp(s, b);
     const left = Math.max(0, (O.integrity[b] as number) - loss);
     O.integrity[b] = Math.fround(left);

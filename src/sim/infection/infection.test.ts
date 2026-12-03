@@ -47,16 +47,16 @@ const speed = (w: CityWorld, i: number): number =>
   Math.hypot(w.zombies.velX[i] as number, w.zombies.velY[i] as number);
 
 describe('outbreak and zombie types', () => {
-  it('StartOutbreak spawns patient zero once with doubled HP; other families are ignored', () => {
+  it('StartOutbreak spawns patient zero once with doubled HP; later outbreaks are ignored', () => {
     const w = new CityWorld(SEED, SMALL);
+    w.applyCommand(outbreak(0));
     w.applyCommand({
       tick: 0,
       playerId: 0,
       type: 'StartOutbreak',
       payload: { x: 500, y: 500, family: 'fungal' },
     });
-    expect(w.zombieCount).toBe(0);
-    w.applyCommand(outbreak(0));
+    expect(w.s.outbreak.familyIndex).toBe(0);
     w.applyCommand(outbreak(0, 100, 100));
     expect(w.zombieCount).toBe(1);
     expect(w.zombies.kind[0]).toBe(ZT_PATIENT_ZERO);

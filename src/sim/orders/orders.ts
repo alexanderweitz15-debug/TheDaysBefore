@@ -4,6 +4,7 @@
 import type { SquadRequest, Stance, UnitTypeId } from '../../core/commands';
 import { TERRAIN } from '../../core/types/map';
 import { GARRISON, ORDER_LIMITS, ORDER_RULES } from '../../data/orders';
+import { REGIMENT_RULES } from '../../data/regiments';
 import { UNIT_TYPE_ORDER } from '../../data/units/present';
 import { MV_ORDER, setGoal } from '../combat/unit-move';
 import { ST_HOLD, STANCES, US_EN_ROUTE, US_FREE, US_IDLE, US_RETURNING } from '../combat/units';
@@ -15,6 +16,8 @@ import { buildingCapacity, leaveBuilding } from './garrison';
 export const OK_LINE = 0;
 export const OK_ZONE = 1;
 export const OK_BUILDING = 2;
+/** Regiment on open ground: posts on a ring around one spot (shape = x, y). */
+export const OK_POINT = 3;
 export const OS_PENDING = 0;
 export const OS_ACTIVE = 1;
 export const OS_FAILING = 2;
@@ -164,6 +167,7 @@ export class Orders {
   unitGone(s: SimState, u: number): void {
     const U = s.units;
     this.unslot(s, u);
+    s.regiments.unitGone(s, u);
     const b = U.garrison[u] as number;
     if (b >= 0) {
       this.garrisonCount[b] = Math.max(0, (this.garrisonCount[b] as number) - 1);
@@ -211,7 +215,11 @@ export class Orders {
       for (let k = 0; k < (this.slotCount[o] as number); k++)
         if (this.slotBld[o * SLOTS + k] === b) uses = true;
       if (!uses) continue;
-      if (this.kind[o] === OK_BUILDING) {
+      if (this.kind[o] === OK_BUILDING && s.regiments.ownerOf(o) >= 0) {
+        // Regiments stay: their posts move around the fallen building.
+        this.lost[o] = 1;
+        plan(s, o);
+      } else if (this.kind[o] === OK_BUILDING) {
         this.lost[o] = 1;
         for (let k = 0; k < SLOTS; k++) {
           const u = this.slotUnit[o * SLOTS + k] as number;
@@ -268,7 +276,7 @@ function slotTypes(req: Uint8Array, base: number): number[] {
 }
 
 /** Centre of the nearest walkable cell (unit pathing) to (x, y); (x, y) itself if none. */
-function snap(s: SimState, x: number, y: number): [number, number] {
+export function snap(s: SimState, x: number, y: number): [number, number] {
   const n = s.n;
   const c0 = s.cellOf(x, y);
   const c = nearestCell(n, c0 % n, Math.floor(c0 / n), (i) => s.walkable[i] === 1);
@@ -493,7 +501,8 @@ export function plan(s: SimState, o: number): void {
     placeLine(s, o);
   } else {
     // Garrison posts first (types that fire from buildings), then open ground.
-    const blds = kind === OK_BUILDING ? [O.building[o] as number] : zoneBuildings(s, o);
+    const blds =
+      kind === OK_BUILDING ? [O.building[o] as number] : kind === OK_POINT ? [] : zoneBuildings(s, o);
     let bi = 0;
     let used = 0;
     const openK: number[] = [];
@@ -514,6 +523,18 @@ export function plan(s: SimState, o: number): void {
       const b = O.building[o] as number;
       openK.forEach((k, j) => {
         const [x, y] = aroundPost(s, b, j, openK.length);
+        setSlot(O, base + k, types[k] as number, -1, x, y, x, y);
+      });
+    } else if (kind === OK_POINT) {
+      const m = openK.length;
+      const r = m > 1 ? REGIMENT_RULES.spotRingM : 0;
+      openK.forEach((k, j) => {
+        const a = Math.floor((TURN * j) / Math.max(1, m));
+        const [x, y] = snap(
+          s,
+          (O.shape[o * PTS * 2] as number) + cosU(a) * r,
+          (O.shape[o * PTS * 2 + 1] as number) + sinU(a) * r,
+        );
         setSlot(O, base + k, types[k] as number, -1, x, y, x, y);
       });
     } else {

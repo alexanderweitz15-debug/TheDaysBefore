@@ -333,6 +333,7 @@ export function placeUnit(s: SimState, type: UnitTypeId, x: number, y: number, p
   U.retryAt[u] = 0;
   U.cover[u] = coverAt(s, c);
   s.unitsDirty = true;
+  s.codex.unlock(s, type);
   return u;
 }
 

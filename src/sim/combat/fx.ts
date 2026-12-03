@@ -1,6 +1,6 @@
 // Render events (FX_TYPES) as flat [type, x, y, param]. Collected over ticks until the host reads them
 // (writeFx clears), capped; events beyond the cap are dropped. Not part of the world hash.
-// param (core/types/combat.ts): shot = direction in rad, explosion/mineBlast = radius in m, else 0.
+// param (core/types/combat.ts): shot = direction in rad, explosion/mineBlast/fire = radius in m, else 0.
 import { FX_TYPES, type FxType } from '../../core/types/combat';
 
 export const FX = Object.fromEntries(FX_TYPES.map((t, i) => [t, i])) as Record<FxType, number>;

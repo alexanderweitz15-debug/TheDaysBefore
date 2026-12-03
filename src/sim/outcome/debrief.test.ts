@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAUSE_KEYS, MOMENT_KEYS } from '../../core/types/outcome';
 import { MORALE } from '../../data/economy/economy';
 import { CAUSES, DEBRIEF } from '../../data/scoring';
+import { ANIMALS } from '../../data/zombies/types';
 import { pin, unitAt, zombieAt } from '../combat/test-fixtures';
 import { damageUnit } from '../combat/unit-damage';
 import { R } from '../economy/economy';
@@ -41,8 +42,8 @@ describe('debrief: statistics', () => {
     expect(civ).toBeGreaterThan(0.9 * w.s.result.populationStart);
     let zFirst = 0;
     for (let i = 0; i < n; i++) zFirst += g.frames[i] as number;
-    // Only patient zero at the first frame.
-    expect(zFirst).toBe(1);
+    // Only patient zero and the infected animals (GDD 8 type 18) at the first frame.
+    expect(zFirst).toBe(1 + ANIMALS.perOutbreak);
     // The first chain of infections shows up in the infection heatmap.
     expect(Math.max(...g.infection)).toBe(255);
     const keys = d.moments.map((m) => m.key);

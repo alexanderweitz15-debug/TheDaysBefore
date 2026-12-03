@@ -142,6 +142,8 @@ describe('city world', () => {
   it('without civilians the flow field leads to the city center', () => {
     const w = new CityWorld(SEED, SMALL);
     for (let i = 0; i < w.civilians.highWater; i++) w.civilians.release(i);
+    // The hunting field only runs while zombies exist.
+    w.applyCommand(spawn(0, 30, 30, 1));
     let t = 0;
     w.step(t++);
     while (w.flow.busy) w.step(t++);

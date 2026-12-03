@@ -1,7 +1,9 @@
-// Economy state (GDD 6 Ressourcen, Wirtschaft aufbauen, Bevölkerung): resources with storage, economy buildings
-// on repurposed city buildings, population assignment, morale and decrees. Fixed slots in typed arrays.
-// Inactive without a scenario (free mode): costs, ammo and build rates then behave as in M3.
-import type { EconomyBuildingKind, ResourceId } from '../../core/commands';
+// Economy state (GDD 6 Ressourcen, Wirtschaft aufbauen, Bevölkerung; decision 2026-12-03): three player resources
+// (money, material, personnel) and automatic supplies (ammo, fuel, food, power, medicine, research) with internal
+// buffers and a coverage per supply; economy buildings on repurposed city buildings, population assignment,
+// morale and decrees. Fixed slots in typed arrays. Inactive without a scenario (free mode): costs, ammo and build
+// rates then behave as in M3.
+import type { EconomyBuildingKind, ResourceId, SupplyId } from '../../core/commands';
 import {
   DECREES,
   ECONOMY_BUILDINGS,
@@ -10,21 +12,18 @@ import {
   PHASES,
   POPULATION,
   STRUCTURE_MATERIAL,
+  type StockId,
 } from '../../data/economy/economy';
 import { STRUCTURE_KINDS } from '../structures/kinds';
 
-export const RESOURCES: readonly ResourceId[] = [
-  'budget',
-  'material',
-  'fuel',
-  'ammo',
-  'medicine',
-  'food',
-  'power',
-  'research',
-];
-export const R = Object.fromEntries(RESOURCES.map((r, i) => [r, i])) as Record<ResourceId, number>;
-export const NR = RESOURCES.length;
+/** Player resources (MissionView.resources). */
+export const RESOURCES: readonly ResourceId[] = ['money', 'material', 'personnel'];
+/** Automatic supplies (MissionView.supply). */
+export const SUPPLIES: readonly SupplyId[] = ['ammo', 'fuel', 'food', 'power', 'medicine', 'research'];
+/** All stocks: resources first, then supplies. */
+export const STOCKS: readonly StockId[] = [...RESOURCES, ...SUPPLIES];
+export const R = Object.fromEntries(STOCKS.map((r, i) => [r, i])) as Record<StockId, number>;
+export const NR = STOCKS.length;
 export const EB_KINDS = Object.keys(ECONOMY_BUILDINGS) as EconomyBuildingKind[];
 export const EB = Object.fromEntries(EB_KINDS.map((k, i) => [k, i])) as Record<EconomyBuildingKind, number>;
 export const DECREE_IDS = Object.keys(DECREES);
@@ -49,13 +48,19 @@ const TREND = ECONOMY_RULES.trendPasses;
 
 export class Economy {
   active = false;
-  /** Stock per resource; budget lives in counters.budget, amount[budget] keeps its fraction. */
+  /** Stock per id (STOCKS); money lives in counters.budget, amount[money] keeps its fraction. */
   readonly amount = new Float64Array(NR);
   readonly capacity = new Float64Array(NR);
   /** Cumulative running flow per resource: income and production minus consumption (inputs, food, resupply). */
   readonly flow = new Float64Array(NR);
   /** Ring of flow samples, one per pass (trend without purchases; power: balance). */
   readonly history = new Float64Array(TREND * NR);
+  /** Per stock and pass: demanded and delivered amounts (reset after each pass), coverage 0..1 of the last pass. */
+  readonly demand = new Float64Array(NR);
+  readonly delivered = new Float64Array(NR);
+  readonly coverage = new Float64Array(NR).fill(1);
+  /** Personnel recruited from the population so far (the recruitable pool shrinks by it). */
+  recruited = 0;
   passes = 0;
   readonly alive = new Uint8Array(MAX);
   readonly id = new Int32Array(MAX);
@@ -90,8 +95,6 @@ export class Economy {
   /** Civilians saved by early evacuation. */
   evacuated = 0;
   evacUsed = false;
-  militia = 0;
-  militiaAt = -1;
   hungry = false;
   /** Set after the outbreak (GDD 6: building costs +25 %). */
   postOutbreak = false;
@@ -167,13 +170,44 @@ export class Economy {
     return this.quoteBudget;
   }
 
+  /** Takes up to n of an internal supply r (counts as demand for its coverage). Free mode: unlimited. */
+  draw(r: number, n: number): number {
+    if (!this.active || n <= 0) return n;
+    const a = Math.min(n, this.amount[r] as number);
+    this.amount[r] = (this.amount[r] as number) - a;
+    this.flow[r] = (this.flow[r] as number) - a;
+    this.demand[r] = (this.demand[r] as number) + n;
+    this.delivered[r] = (this.delivered[r] as number) + a;
+    return a;
+  }
+
   /** Takes up to n ammo from the global stock (free mode: unlimited). */
   drawAmmo(n: number): number {
-    if (!this.active) return n;
-    const a = Math.min(n, this.amount[R.ammo] as number);
-    this.amount[R.ammo] = (this.amount[R.ammo] as number) - a;
-    this.flow[R.ammo] = (this.flow[R.ammo] as number) - a;
-    return a;
+    return this.draw(R.ammo, n);
+  }
+
+  /** Coverage 0..1 of supply r in the last pass (1 in free mode). */
+  supply(r: number): number {
+    return this.active ? (this.coverage[r] as number) : 1;
+  }
+
+  /** Whether money (counters.budget), material and personnel cover the cost (free mode: money only). */
+  canPay(budget: number, cost: Partial<Record<ResourceId, number>>, f = 1): boolean {
+    if (budget < Math.ceil((cost.money ?? 0) * f)) return false;
+    if (!this.active) return true;
+    return (
+      (this.amount[R.material] as number) >= Math.ceil((cost.material ?? 0) * f) &&
+      (this.amount[R.personnel] as number) >= (cost.personnel ?? 0)
+    );
+  }
+
+  /** Pays material and personnel of a cost (check canPay first); returns the money part for counters.budget. */
+  pay(cost: Partial<Record<ResourceId, number>>, f = 1): number {
+    if (this.active) {
+      this.amount[R.material] = (this.amount[R.material] as number) - Math.ceil((cost.material ?? 0) * f);
+      this.amount[R.personnel] = (this.amount[R.personnel] as number) - (cost.personnel ?? 0);
+    }
+    return Math.ceil((cost.money ?? 0) * f);
   }
 
   /** Within resupply range of the HQ. */
@@ -204,6 +238,9 @@ export class Economy {
       this.capacity,
       this.history,
       this.flow,
+      this.demand,
+      this.delivered,
+      this.coverage,
       this.alive.subarray(0, hw),
       this.id.subarray(0, hw),
       this.kind.subarray(0, hw),
@@ -221,6 +258,7 @@ export class Economy {
         this.morale,
         this.powerSupply,
         this.powerDemand,
+        this.recruited,
       ),
     ];
   }
@@ -236,8 +274,6 @@ export class Economy {
       this.volunteers,
       this.evacuated,
       this.evacUsed ? 1 : 0,
-      this.militia,
-      this.militiaAt,
       this.hungry ? 1 : 0,
       this.postOutbreak ? 1 : 0,
     ];

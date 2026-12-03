@@ -42,12 +42,17 @@ import type { FlowField } from './horde/flow-field';
 import { ZombieGoals } from './horde/goals';
 import type { AgentPool } from './horde/pool';
 import { screams } from './horde/screamer';
+import { updateSpecials } from './horde/specials';
 import { moveZombies, type ZombieMoveParams } from './horde/zombie-move';
 import { zombieAttacks } from './infection/attack';
+import { hazardField, updateHazards } from './infection/hazards';
 import { advanceInfection, startOutbreak } from './infection/incubation';
+import { sealManhole, updateSewer } from './infection/sewer';
 import { generateCity, hashCityMap } from './map/generate';
 import { unitsFromRad } from './math/trig';
+import { setupMutation, updateMutation } from './mutation/mutation';
 import { applyOrderCommand, buyUnit, orderViews, updateOrders } from './orders/order-system';
+import { applyRegimentCommand, updateRegiments } from './orders/regiments';
 import { buildDebrief } from './outcome/debrief';
 import { evaluateOutcome, setupResult } from './outcome/result';
 import { CS_INCUBATING } from './population/civilian-traits';
@@ -56,6 +61,8 @@ import { perceive } from './population/perception';
 import type { CivilianRoutine } from './population/routine';
 import { moveRoutine, type RoutineParams } from './population/routine-move';
 import { ZK_CORRIDOR, ZK_RALLY, ZK_SAFE } from './population/zones';
+import { applyExpeditionCommand, updateExpeditions } from './research/expeditions';
+import { setResearch } from './research/research';
 import { checkSave, loadInto, serializeWorld } from './save/world-save';
 import { SimState } from './state';
 import { detonate, updateStructures } from './structures/structure-system';
@@ -125,6 +132,10 @@ export class CityWorld implements SimWorld {
     s.goals.evaluate(s, 0);
     s.flow.advance(Number.POSITIVE_INFINITY);
     if (sc) {
+      s.outbreak.setFamily(sc.pathogen);
+      setupMutation(s, sc);
+      s.research.enabled = true;
+      s.codex.enabled = true;
       setupEconomy(s, sc.startResources ?? {});
       setupMission(s, sc);
       setupResult(s, sc);
@@ -216,10 +227,18 @@ export class CityWorld implements SimWorld {
       }
       case 'StartOutbreak': {
         const { x, y, family } = cmd.payload;
-        // Only the viral family is simulated so far (M2).
-        if (family === 'viral' && Number.isFinite(x) && Number.isFinite(y)) startOutbreak(s, x, y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || typeof family !== 'string') return;
+        // Missions keep the scenario pathogen.
+        if (!s.mission.active) s.outbreak.setFamily(family);
+        startOutbreak(s, x, y);
         return;
       }
+      case 'SealManhole':
+        sealManhole(s, cmd.payload.manholeId);
+        return;
+      case 'SetResearch':
+        setResearch(s, cmd.payload.projectId, cmd.payload.queue === true);
+        return;
       case 'PlaceSafeZone': {
         const { x0, y0, x1, y1 } = cmd.payload;
         s.zones.add(s, ZK_SAFE, [x0, y0, x1, y1]);
@@ -242,6 +261,9 @@ export class CityWorld implements SimWorld {
       case 'PlaceStructure':
         s.structures.place(s, cmd.payload.kind, cmd.payload.points, cmd.payload.rotation);
         return;
+      case 'PlaceWallPerimeter':
+        s.structures.placePerimeter(s, cmd.payload.kind, cmd.payload.points);
+        return;
       case 'DemolishStructure':
         s.structures.demolish(s, cmd.payload.id, s.tick);
         return;
@@ -249,7 +271,13 @@ export class CityWorld implements SimWorld {
         detonate(s, cmd.payload.id);
         return;
       default:
-        if (!applyMissionCommand(s, cmd) && !applyOrderCommand(s, cmd)) applyUnitCommand(s, cmd);
+        if (
+          !applyMissionCommand(s, cmd) &&
+          !applyOrderCommand(s, cmd) &&
+          !applyRegimentCommand(s, cmd) &&
+          !applyExpeditionCommand(s, cmd)
+        )
+          applyUnitCommand(s, cmd);
         return;
     }
   }
@@ -258,9 +286,12 @@ export class CityWorld implements SimWorld {
     const s = this.s;
     s.tick = tick;
     missionTick(s, tick);
+    if (s.mission.active) updateExpeditions(s, tick);
     perceive(s, tick);
     s.noise.decay(tick);
-    if (!s.flow.busy && tick % ENGINE.goalEvalInterval === 0) s.goals.evaluate(s, tick);
+    // The hunting field is only needed while zombies exist.
+    if (!s.flow.busy && s.zombies.count > 0 && tick % ENGINE.goalEvalInterval === 0)
+      s.goals.evaluate(s, tick);
     s.flow.advance(FLOW_FIELD.maxCellsPerTick);
     s.routine.advanceFields(
       s.routine.recomputing ? STRUCTURE_RULES.routineRepathCellsPerTick : CIVILIAN_ROUTINE.fieldCellsPerTick,
@@ -290,13 +321,18 @@ export class CityWorld implements SimWorld {
     // Density from the same positions as the buckets, so combat can skip empty coarse cells consistently.
     s.density.build(s.zombies);
     moveZombies(s, this.params, tick);
+    updateSpecials(s, tick);
     updateOrders(s, tick);
+    updateRegiments(s, tick);
     moveUnits(s, tick);
     screams(s);
     fireUnits(s, tick);
     zombieAttacks(s);
     advanceInfection(s);
     advanceUnitInfection(s);
+    updateHazards(s, tick);
+    updateSewer(s, tick);
+    updateMutation(s, tick);
     updateStructures(s, tick);
     evaluateOutcome(s, tick);
     s.stats.record(s, tick);
@@ -343,6 +379,16 @@ export class CityWorld implements SimWorld {
       return { kind, widthCells: side, heightCells: side, cellSizeM: s.noise.cellM, data };
     }
     if (kind === 'safety') return { ...base, data: s.safety.debug() };
+    if (kind === 'spores' || kind === 'gas' || kind === 'contamination') {
+      const h = s.hazards;
+      return {
+        kind,
+        widthCells: h.side,
+        heightCells: h.side,
+        cellSizeM: h.cellM,
+        data: hazardField(h, kind),
+      };
+    }
     const data = new Uint8Array(n * n);
     for (let i = 0; i < n * n; i++) data[i] = Math.min(255, s.zombieCells[i] as number);
     return { ...base, data };

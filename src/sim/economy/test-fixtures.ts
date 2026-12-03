@@ -20,7 +20,7 @@ export function scenario(over: Partial<ScenarioDef> = {}): ScenarioDef {
     patientZeroSite: 'random',
     farmDurationS: 600,
     classicStart: false,
-    startResources: { budget: 6000, material: 400, food: 1500 },
+    startResources: { money: 6000, material: 400, personnel: 200 },
     difficulty: 'normal',
     victory: { kinds: ['hold'], all: false },
     ...over,

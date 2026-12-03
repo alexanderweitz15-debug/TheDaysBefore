@@ -5,6 +5,7 @@ import { TICK_RATE } from '../../core/loop';
 import { CELL_SIZE_M, TERRAIN } from '../../core/types/map';
 import { CIVILIAN_MOVEMENT, ENGINE, FLOW_FIELD } from '../../data/agents/horde';
 import { DIR_NONE, DIR_X, DIR_Y } from '../horde/flow-field';
+import { spawnZombie, ZT_WALKER } from '../horde/zombie-traits';
 import { isWalkable } from '../map/grid';
 import { CostFieldSolver } from '../pathing/cost-field';
 import { CityWorld, createWorld } from '../world';
@@ -190,23 +191,30 @@ describe('civilian routine', () => {
   });
 });
 
-describe('zombie flow goals with commuting civilians', () => {
-  it('commuting does not restart the flow field every evaluation', () => {
+describe('zombie hunting field with commuting civilians', () => {
+  it('without zombies no field is computed; with zombies commuting restarts it at most every goalMinIntervalTicks', () => {
     const w = new CityWorld(SEED, SMALL);
     const jobs0 = w.flow.jobs;
+    for (let t = 0; t < 1000; t++) w.step(t);
+    expect(w.flow.jobs).toBe(jobs0);
+    spawnZombie(w.s, 50, 50, ZT_WALKER);
+    const jobs1 = w.flow.jobs;
     const ticks = 3000;
     let busy = 0;
-    for (let t = 0; t < ticks; t++) {
+    for (let t = 1000; t < 1000 + ticks; t++) {
       w.step(t);
       if (w.flow.busy) busy++;
     }
     const evaluations = ticks / ENGINE.goalEvalInterval;
-    expect(w.flow.jobs - jobs0).toBeLessThan(evaluations / 5);
-    expect(busy).toBeLessThan(ticks / 10);
+    expect(w.flow.jobs - jobs1).toBeLessThanOrEqual(Math.ceil(ticks / FLOW_FIELD.goalMinIntervalTicks) + 1);
+    expect(w.flow.jobs - jobs1).toBeLessThan(evaluations / 2);
+    // Each field takes a few ticks of budget only.
+    expect(busy).toBeLessThan(ticks / 5);
   });
 
   it('an unchanged goal starts no new field until the refresh interval', () => {
     const w = new CityWorld(SEED, SMALL);
+    spawnZombie(w.s, 50, 50, ZT_WALKER);
     // Freeze all civilians at home: the goal block set cannot change.
     w.routine.timer.fill(0xffff);
     const jobs0 = w.flow.jobs;

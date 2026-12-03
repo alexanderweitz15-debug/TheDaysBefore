@@ -1,18 +1,14 @@
 // Population (GDD 6 Bevölkerung): assignment in percent, morale 0..100 moving toward the sum of its factors,
-// strikes and volunteers (production.ts, helperShare), militia squads from conscripts at the HQ, decrees.
-import { TICK_RATE } from '../../core/loop';
+// strikes and volunteers (production.ts, helperShare), conscripts and helpers feed personnel (production.ts), decrees.
 import { DECREES, MORALE, POPULATION } from '../../data/economy/economy';
-import { placeUnit } from '../combat/units';
 import { removeCivilian } from '../infection/attack';
-import { nearestCell } from '../map/grid';
 import { CS_ROUTINE } from '../population/civilian-traits';
 import { ZK_SAFE } from '../population/zones';
 import type { SimState } from '../state';
-import { DECREE_IDS, MORALE_FACTORS } from './economy';
+import { DECREE_IDS, MORALE_FACTORS, R } from './economy';
 import { PASS_MIN } from './production';
 
 const F = Object.fromEntries(MORALE_FACTORS.map((k, i) => [k, i])) as Record<string, number>;
-const MILITIA_TICKS = POPULATION.militiaEveryS * TICK_RATE;
 
 /** AssignWorkers: shares in percent, together at most 100; the rest are free. */
 export function assignWorkers(s: SimState, workers: number, conscripts: number, helpers: number): boolean {
@@ -65,7 +61,9 @@ export function updateMorale(s: SimState): void {
   for (let k = 0; k < DECREE_IDS.length; k++)
     if (e.decrees[k]) decrees += DECREES[DECREE_IDS[k] as string]?.moralePerMin ?? 0;
   f[F.base as number] = MORALE.base;
-  f[F.food as number] = e.hungry ? MORALE.hunger : MORALE.foodOk;
+  // Food coverage blends between hunger (0) and fed (1).
+  const food = e.coverage[R.food] as number;
+  f[F.food as number] = MORALE.foodOk * food + MORALE.hunger * (1 - food);
   f[F.safety as number] = Math.min(MORALE.safetyMax, zones * MORALE.safetyPerSafeZone);
   f[F.losses as number] = ((c.civiliansDead + c.soldiersLost) / 100) * MORALE.lossPer100Dead;
   f[F.collateral as number] = c.collateralKills * MORALE.collateralPerKill;
@@ -79,24 +77,4 @@ export function updateMorale(s: SimState): void {
   e.morale = e.morale < target ? Math.min(target, e.morale + step) : Math.max(target, e.morale - step);
   const free = (e.population * (100 - e.workersPct - e.conscriptsPct - e.helpersPct)) / 100;
   e.volunteers = e.morale > MORALE.volunteersAbove ? Math.floor(free * MORALE.volunteerShareOfFree) : 0;
-}
-
-/** Conscripts form militia squads next to the HQ, one every militiaEveryS, paid from the budget. */
-export function raiseMilitia(s: SimState, tick: number): void {
-  const e = s.eco;
-  if (e.hq < 0 || e.conscriptsPct <= 0 || tick - e.militiaAt < MILITIA_TICKS) return;
-  const conscripts = Math.floor((e.population * e.conscriptsPct) / 100);
-  const target = Math.min(
-    POPULATION.militiaMaxSquads,
-    Math.floor(conscripts / POPULATION.conscriptsPerMilitia),
-  );
-  if (e.militia >= target) return;
-  e.militiaAt = tick;
-  const n = s.n;
-  const c0 = s.cellOf(e.hqX, e.hqY);
-  const c = nearestCell(n, c0 % n, Math.floor(c0 / n), (i) => s.walkable[i] === 1);
-  if (c < 0) return;
-  const x = ((c % n) + 0.5) * s.cellM;
-  const y = (Math.floor(c / n) + 0.5) * s.cellM;
-  if (placeUnit(s, POPULATION.militiaUnitType, x, y, POPULATION.militiaCost) >= 0) e.militia++;
 }

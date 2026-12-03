@@ -4,12 +4,16 @@
 import type { EconomyBuildingKind, ResourceId } from '../../core/commands';
 import { TICK_RATE } from '../../core/loop';
 import { DISTRICTS } from '../../core/types/map';
+import { STRUCTURE_RULES } from '../../data/buildings/defense';
 import {
   ECONOMY_BUILDINGS,
   ECONOMY_RULES,
   MORALE,
+  PERSONNEL,
   POPULATION,
   START_RESOURCES,
+  type StockId,
+  SUPPLY_START,
 } from '../../data/economy/economy';
 import type { SimState } from '../state';
 import {
@@ -24,15 +28,17 @@ import {
   NR,
   R,
   RESOURCES,
+  STOCKS,
+  SUPPLIES,
 } from './economy';
 
 /** Minutes per pass. */
 export const PASS_MIN = ECONOMY_RULES.passTicks / TICK_RATE / 60;
 const SPECS = EB_KINDS.map((k) => ECONOMY_BUILDINGS[k]);
-const perRes = (f: (s: (typeof SPECS)[number]) => Partial<Record<ResourceId, number>>): Float32Array => {
+const perRes = (f: (s: (typeof SPECS)[number]) => Partial<Record<StockId, number>>): Float32Array => {
   const out = new Float32Array(SPECS.length * NR);
   SPECS.forEach((s, k) => {
-    for (const r of RESOURCES) out[k * NR + (R[r] as number)] = f(s)[r] ?? 0;
+    for (const r of STOCKS) out[k * NR + (R[r] as number)] = f(s)[r] ?? 0;
   });
   return out;
 };
@@ -43,7 +49,7 @@ export const EB_WORKERS = Float32Array.from(SPECS, (s) => s.workers);
 export const EB_POWER = Float32Array.from(SPECS, (s) => s.power);
 const EB_REPURPOSE_S = Float32Array.from(SPECS, (s) => s.repurposeS);
 /** Resources some building stores; the others are unlimited. */
-const HAS_STORE = Uint8Array.from(RESOURCES, (_, r) =>
+const HAS_STORE = Uint8Array.from(STOCKS, (_, r) =>
   SPECS.some((_s, k) => (EB_STORE[k * NR + r] as number) > 0) ? 1 : 0,
 );
 
@@ -73,13 +79,14 @@ export function buildingCentre(s: SimState, b: number): { x: number; y: number }
   };
 }
 
-/** Mission start: stocks from the scenario, HQ in the building nearest the city centre. */
+/** Mission start: resources from the scenario, supply buffers from data, HQ in the building nearest the centre. */
 export function setupEconomy(s: SimState, start: Partial<Record<ResourceId, number>>): void {
   const e = s.eco;
   e.active = true;
   for (const r of RESOURCES) e.amount[R[r] as number] = start[r] ?? START_RESOURCES[r];
-  s.counters.budget = Math.floor(e.amount[R.budget] as number);
-  e.amount[R.budget] = 0;
+  for (const r of SUPPLIES) e.amount[R[r] as number] = SUPPLY_START[r];
+  s.counters.budget = Math.floor(e.amount[R.money] as number);
+  e.amount[R.money] = 0;
   e.amount[R.power] = 0;
   const n = s.n;
   const c = s.goals.centerCell;
@@ -117,18 +124,10 @@ export function repurpose(s: SimState, building: number, kind: EconomyBuildingKi
   const spec = ECONOMY_BUILDINGS[kind];
   if (!spec.fromDistricts.includes(DISTRICTS[B.district[building] as number] as never)) return false;
   const f = e.costFactor;
-  for (const r of RESOURCES) {
-    const need = Math.ceil((spec.repurposeCost[r] ?? 0) * f);
-    const have = r === 'budget' ? s.counters.budget : (e.amount[R[r] as number] as number);
-    if (have < need) return false;
-  }
+  if (!e.canPay(s.counters.budget, spec.repurposeCost, f)) return false;
   const i = addBuilding(e, building, k);
   if (i < 0) return false;
-  for (const r of RESOURCES) {
-    const need = Math.ceil((spec.repurposeCost[r] ?? 0) * f);
-    if (r === 'budget') s.counters.budget -= need;
-    else e.amount[R[r] as number] = (e.amount[R[r] as number] as number) - need;
-  }
+  s.counters.budget -= e.pay(spec.repurposeCost, f);
   if (spec.repurposeS <= 0) e.progress[i] = 1;
   return true;
 }
@@ -191,20 +190,24 @@ function run(s: SimState, i: number, prod: number, pr: number): number {
     if (need > 0) inR = Math.min(inR, (e.amount[r] as number) / need);
   }
   if (inR < 1 && bn === BN_NONE) bn = BN_INPUT;
+  const f0 = f;
   f *= inR;
   for (let r = 0; r < NR; r++) {
+    const want = (EB_IN[k * NR + r] as number) * f0 * PASS_MIN;
     const use = (EB_IN[k * NR + r] as number) * f * PASS_MIN;
-    if (use > 0) {
+    if (want > 0) {
       const a = e.amount[r] as number;
       e.amount[r] = Math.max(0, a - use);
       e.flow[r] = (e.flow[r] as number) - (a - (e.amount[r] as number));
+      e.demand[r] = (e.demand[r] as number) + want;
+      e.delivered[r] = (e.delivered[r] as number) + (a - (e.amount[r] as number));
     }
   }
   for (let r = 0; r < NR; r++) {
     const v = (EB_OUT[k * NR + r] as number) * f * PASS_MIN;
     let got = v;
     if (v > 0) {
-      if (r === R.budget) addBudget(s, v);
+      if (r === R.money) addBudget(s, v);
       else got = e.store(r, v);
       e.flow[r] = (e.flow[r] as number) + got;
       if (got < v - 1e-9 && bn === BN_NONE) bn = BN_STORAGE;
@@ -215,13 +218,37 @@ function run(s: SimState, i: number, prod: number, pr: number): number {
   return f;
 }
 
-/** Budget income: whole units go to counters.budget, the fraction stays in amount[budget]. */
+/** Money income: whole units go to counters.budget, the fraction stays in amount[money]. */
 export function addBudget(s: SimState, v: number): void {
   const e = s.eco;
-  const a = (e.amount[R.budget] as number) + v;
+  const a = (e.amount[R.money] as number) + v;
   const whole = Math.floor(a);
   s.counters.budget += whole;
-  e.amount[R.budget] = a - whole;
+  e.amount[R.money] = a - whole;
+}
+
+/** Personnel inflow: share of the remaining recruitable pool per minute, scaled by morale (decision 2026-12-03). */
+function recruit(e: Economy): void {
+  const pool =
+    Math.floor((e.population * (e.conscriptsPct + PERSONNEL.helperWeight * e.helpersPct)) / 100) +
+    e.volunteers -
+    e.recruited;
+  if (pool <= 0) return;
+  const add = pool * PERSONNEL.inflowSharePerMin * (e.morale / 100) * PASS_MIN;
+  e.recruited += add;
+  e.amount[R.personnel] = (e.amount[R.personnel] as number) + add;
+  e.flow[R.personnel] = (e.flow[R.personnel] as number) + add;
+}
+
+/** Ends the pass: coverage per supply from demand and delivery (power: supply / demand), counters reset. */
+function closeSupplies(e: Economy, ratio: number): void {
+  for (const id of SUPPLIES) {
+    const r = R[id] as number;
+    const d = e.demand[r] as number;
+    e.coverage[r] = r === R.power ? ratio : d > 1e-9 ? Math.min(1, (e.delivered[r] as number) / d) : 1;
+  }
+  e.demand.fill(0);
+  e.delivered.fill(0);
 }
 
 export function economyPass(s: SimState): void {
@@ -255,6 +282,8 @@ export function economyPass(s: SimState): void {
     if (p < 0) e.powerSupply += -p * run(s, i, prod, 1);
     else if (p > 0) e.powerDemand += p * staffShare(e, i);
   }
+  // Fungicide plants draw power too (GDD 9).
+  e.powerDemand += s.structures.countDone('fungicide') * STRUCTURE_RULES.fungicide.powerDemand;
   const ratio = e.powerDemand > 0 ? Math.min(1, e.powerSupply / e.powerDemand) : 1;
   for (let i = 0; i < e.highWater; i++) {
     if (!operating(e, i)) continue;
@@ -272,12 +301,11 @@ export function economyPass(s: SimState): void {
     e.decreeFactor('taxFactor') *
     PASS_MIN;
   addBudget(s, tax);
-  e.flow[R.budget] = (e.flow[R.budget] as number) + tax;
+  e.flow[R.money] = (e.flow[R.money] as number) + tax;
   const food = e.population * POPULATION.foodPerResidentPerMin * e.decreeFactor('foodFactor') * PASS_MIN;
-  const stock = e.amount[R.food] as number;
-  e.hungry = stock < food;
-  e.amount[R.food] = Math.max(0, stock - food);
-  e.flow[R.food] = (e.flow[R.food] as number) - (stock - (e.amount[R.food] as number));
+  e.hungry = e.draw(R.food, food) < food;
+  recruit(e);
+  closeSupplies(e, ratio);
   // Trend ring: running flow per pass (purchases, building and repurposing excluded); power: its balance.
   const h = (e.passes % ECONOMY_RULES.trendPasses) * NR;
   for (let r = 0; r < NR; r++)

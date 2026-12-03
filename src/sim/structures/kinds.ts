@@ -12,6 +12,7 @@ export const STRUCTURE_KINDS: readonly StructureKind[] = [
   'charge',
   'watchtower',
   'depot',
+  'fungicide',
 ];
 export const SK = Object.fromEntries(STRUCTURE_KINDS.map((k, i) => [k, i])) as Record<StructureKind, number>;
 export const STATES: readonly StructureState[] = ['building', 'done', 'destroyed'];

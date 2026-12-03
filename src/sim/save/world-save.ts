@@ -41,7 +41,14 @@ export function serializeWorld(w: SavableWorld): Uint8Array {
   const pathPending = s.structures.pathHandled !== s.structures.pathVersion;
   const derived = s.routine.derivable(pathPending);
   const routineDerived = derived.includes(s.routine.dirs);
-  for (const b of [...derived, ...s.flow.scratch(), ...s.safety.scratch(), ...s.planner.scratch()])
+  for (const b of [
+    ...derived,
+    ...s.flow.scratch(),
+    ...s.safety.scratch(),
+    ...s.planner.scratch(),
+    ...s.reach.scratch(),
+    ...s.goals.scratch(),
+  ])
     skip.add(b.buffer);
   const header = new Uint8Array(HEADER);
   const dv = new DataView(header.buffer);

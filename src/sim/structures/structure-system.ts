@@ -5,12 +5,15 @@
 import { TICK_RATE } from '../../core/loop';
 import { ZOMBIE_MOVEMENT } from '../../data/agents/horde';
 import { STRUCTURE_RULES } from '../../data/buildings/defense';
-import { ARMOR_PENETRATION } from '../../data/units/present';
+import { SPECIAL_BEHAVIOUR } from '../../data/zombies/types';
 import { explode } from '../combat/explosion';
 import { FX } from '../combat/fx';
 import { coverAt, UT_BUILD } from '../combat/units';
+import { R } from '../economy/economy';
 import { buildRate } from '../economy/mission';
 import type { AgentPool } from '../horde/pool';
+import { HZ_SPORES } from '../infection/hazards';
+import { DT_EXPLOSIVE, MUT_MINE_SENSE } from '../mutation/mutation';
 import type { SimState } from '../state';
 import { SK, SS_BUILDING, SS_DESTROYED, SS_DONE } from './kinds';
 
@@ -27,7 +30,7 @@ export function detonate(s: SimState, id: number): boolean {
   S.remove(s, i, s.tick);
   const c = STRUCTURE_RULES.charge;
   explode(s, x, y, c.blastRadiusM, c.damage, FX.explosion, {
-    pen: ARMOR_PENETRATION.explosive,
+    dt: DT_EXPLOSIVE,
     owner: -1,
     source: i,
     structures: c.destroysStructures,
@@ -161,6 +164,7 @@ function pressure(s: SimState, tick: number): void {
   const S = s.structures;
   const zc = s.zombieCells;
   const dps = STRUCTURE_RULES.pressureDpsPerZombie;
+  let contact = false;
   for (let i = 0; i < S.highWater; i++) {
     if (!S.alive[i] || S.state[i] === SS_DESTROYED) continue;
     const k = S.kind[i] as number;
@@ -171,7 +175,13 @@ function pressure(s: SimState, tick: number): void {
     for (let q = 0; q < cells.length; q++) count += zc[cells[q] as number] as number;
     for (let q = 0; q < ring.length; q++) count += zc[ring[q] as number] as number;
     if (count === 0) continue;
-    const dmg = count * dps * PRESSURE_DT;
+    if (k === SK.wall || k === SK.barricade || k === SK.gate) contact = true;
+    // Puppeteer auras lead the horde to weak points: more pressure (GDD 8 type 13).
+    const weak =
+      s.specialsLive && s.hazards.inAura(S.cx[i] as number, S.cy[i] as number, tick)
+        ? SPECIAL_BEHAVIOUR.puppeteerWeakPointFactor
+        : 1;
+    const dmg = count * dps * PRESSURE_DT * weak;
     S.damage(s, i, dmg, tick);
     if (S.state[i] === SS_DONE) s.fx.push(FX.wallHit, S.cx[i] as number, S.cy[i] as number, 0);
     if (
@@ -182,6 +192,7 @@ function pressure(s: SimState, tick: number): void {
       for (let q = 0; q < ring.length; q++)
         if ((zc[ring[q] as number] as number) > 0) climb(s, i, ring[q] as number);
   }
+  s.mutation.wallSample(contact);
 }
 
 function gates(s: SimState): void {
@@ -220,6 +231,7 @@ function mines(s: SimState, tick: number): void {
   const zb = s.zombieBuckets;
   const z = s.zombies;
   const tr2 = m.triggerRadiusM * m.triggerRadiusM;
+  const avoid = s.mutation.activeMask & MUT_MINE_SENSE || s.specialsLive;
   for (let i = 0; i < S.highWater; i++) {
     if (!S.alive[i] || S.kind[i] !== SK.mines || S.state[i] !== SS_DONE) continue;
     if ((S.until[i] as number) > tick) continue;
@@ -242,6 +254,9 @@ function mines(s: SimState, tick: number): void {
           for (let k = zb.start[b] as number; k < end; k++) {
             const j = zb.items[k] as number;
             if (!z.alive[j]) continue;
+            // Mine sense and puppeteer auras: these zombies step around the charges.
+            if (avoid && ((s.zt.mut[j] as number) & MUT_MINE_SENSE || s.hazards.inAura(px, py, tick)))
+              continue;
             const ox = (z.posX[j] as number) - px;
             const oy = (z.posY[j] as number) - py;
             if (ox * ox + oy * oy <= tr2) {
@@ -260,7 +275,8 @@ function mines(s: SimState, tick: number): void {
     if (left === 0) S.remove(s, i, tick);
     else S.version++;
     explode(s, ((c % n) + 0.5) * cm, (Math.floor(c / n) + 0.5) * cm, m.blastRadiusM, m.damage, FX.mineBlast, {
-      pen: ARMOR_PENETRATION.explosive,
+      dt: DT_EXPLOSIVE,
+      mine: true,
       owner: -1,
       source: i,
       structures: false,
@@ -308,6 +324,18 @@ function evictPool(
   }
 }
 
+/** Fungicide plants (GDD 9): once per second lower spores around each finished plant, scaled by power coverage. */
+function fungicide(s: SimState, tick: number): void {
+  if (tick % TICK_RATE !== 0 || !s.hazards.active) return;
+  const F = STRUCTURE_RULES.fungicide;
+  const amount = F.sporesPerS * s.eco.supply(R.power);
+  if (amount <= 0) return;
+  const S = s.structures;
+  for (let i = 0; i < S.highWater; i++)
+    if (S.alive[i] && S.kind[i] === SK.fungicide && S.state[i] === SS_DONE)
+      s.hazards.clear(1 << HZ_SPORES, S.cx[i] as number, S.cy[i] as number, F.radiusM, amount);
+}
+
 function refreshPathing(s: SimState, tick: number): void {
   const S = s.structures;
   if (S.pathHandled === S.pathVersion || tick - S.pathChangedAt < STRUCTURE_RULES.repathDebounceTicks) return;
@@ -331,6 +359,7 @@ export function updateStructures(s: SimState, tick: number): void {
     if (tick % STRUCTURE_RULES.pressureIntervalTicks === 0) pressure(s, tick);
     if (tick % STRUCTURE_RULES.gateCheckTicks === 0) gates(s);
     mines(s, tick);
+    fungicide(s, tick);
     const linger = STRUCTURE_RULES.rubbleS * TICK_RATE;
     for (let i = 0; i < S.highWater; i++)
       if (S.alive[i] && S.state[i] === SS_DESTROYED && tick - (S.until[i] as number) >= linger)

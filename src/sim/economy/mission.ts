@@ -9,8 +9,9 @@ import type { MissionPhase, ScenarioDef } from '../../core/types/mission';
 import { ECONOMY_RULES, PHASES, WARNINGS } from '../../data/economy/economy';
 import { infectCivilian } from '../infection/attack';
 import { startOutbreak } from '../infection/incubation';
+import { researchPass } from '../research/research';
 import type { SimState } from '../state';
-import { raiseMilitia, updateMorale } from './population';
+import { updateMorale } from './population';
 import { buildingCentre, economyPass } from './production';
 
 export const PHASE_NAMES: readonly MissionPhase[] = ['farm', 'outbreak', 'defense', 'ended'];
@@ -217,7 +218,7 @@ export function investigateWarning(s: SimState, id: number, tick: number): boole
   const m = s.mission;
   const k = id - 1;
   if (!m.active || m.phase !== PH_FARM || !Number.isInteger(id) || k < 0 || k >= MAXW) return false;
-  const cost = WARNINGS.investigateCost.budget;
+  const cost = WARNINGS.investigateCost.money;
   if (m.wState[k] !== WS_OPEN || s.counters.budget < cost) return false;
   s.counters.budget -= cost;
   m.wState[k] = WS_INVESTIGATING;
@@ -263,8 +264,8 @@ export function missionTick(s: SimState, tick: number): void {
   }
   if (tick % ECONOMY_RULES.passTicks === 0) {
     economyPass(s);
+    researchPass(s, ECONOMY_RULES.passTicks / TICK_RATE);
     updateMorale(s);
-    raiseMilitia(s, tick);
   }
 }
 

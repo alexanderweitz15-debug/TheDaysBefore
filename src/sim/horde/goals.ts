@@ -1,13 +1,18 @@
-// Zombie flow goals (GDD 8 rules 2-3): blocks with many healthy civilians, with hysteresis and a minimum
-// restart interval so commuting does not restart the field constantly. Fallback: the city center.
-import { AGENT_CAPACITY, FLOW_FIELD } from '../../data/agents/horde';
+// Zombie hunting goals (decision 2026-12-03, GDD 8 rules 2-3): every zombie follows one field to the nearest human.
+// Seeds are the cells of healthy civilians, of squads in the open and the ring around garrisoned buildings. The
+// field runs over terrain only, so walls, gates and barricades lie on the way (zombies press against them) while
+// water and buildings separate. A new field starts when the set of coarse blocks holding humans changes (at most
+// every goalMinIntervalTicks) or after goalRefreshTicks; the computation keeps its per-tick budget.
+// Fallback without humans: the city center.
+import { FLOW_FIELD } from '../../data/agents/horde';
 import type { SimState } from '../state';
 
 export class ZombieGoals {
   private readonly blockSide: number;
-  private readonly blockCount: Int32Array;
+  /** Seed cells of the next job (deduplicated through seedMark). */
   private readonly goalCells: Int32Array;
-  /** Per block: 1 while it is a goal (between goalEnterFrac and goalLeaveFrac of the mean). */
+  private readonly seedMark: Uint8Array;
+  /** Per block: 1 while it holds a human seed at the last evaluation. */
   readonly goalFlag: Uint8Array;
   lastStart = 0;
   /** Set when walkability changed: the next evaluation restarts the field even with unchanged goals. */
@@ -18,9 +23,9 @@ export class ZombieGoals {
     readonly centerCell: number,
   ) {
     this.blockSide = Math.ceil(n / FLOW_FIELD.blockCells);
-    this.blockCount = new Int32Array(this.blockSide * this.blockSide);
     this.goalFlag = new Uint8Array(this.blockSide * this.blockSide);
-    this.goalCells = new Int32Array(AGENT_CAPACITY.civilians + 1);
+    this.goalCells = new Int32Array(n * n);
+    this.seedMark = new Uint8Array(n * n);
   }
 
   private blockOf(cell: number, n: number): number {
@@ -28,37 +33,63 @@ export class ZombieGoals {
     return Math.floor(Math.floor(cell / n) / bc) * this.blockSide + Math.floor((cell % n) / bc);
   }
 
-  evaluate(s: SimState, tick: number): void {
-    const { blockCount, goalFlag } = this;
+  /** Buffers no later read depends on (left out of save games). */
+  scratch(): ArrayBufferView[] {
+    return [this.goalCells, this.seedMark];
+  }
+
+  private seed(cell: number, k: number, walk: Uint8Array): number {
+    if (this.seedMark[cell] || !walk[cell]) return k;
+    this.seedMark[cell] = 1;
+    this.goalCells[k] = cell;
+    return k + 1;
+  }
+
+  /** Collects the human seed cells; returns their count. */
+  private collect(s: SimState): number {
+    const n = s.n;
+    const walk = s.terrainWalk;
     const c = s.civilians;
     const turn = s.ct.turnTick;
-    const n = s.n;
-    blockCount.fill(0);
-    let total = 0;
-    let used = 0;
+    let k = 0;
     for (let i = 0; i < c.highWater; i++) {
       if (!c.alive[i] || (turn[i] as number) >= 0) continue;
-      const b = this.blockOf(c.cell[i] as number, n);
-      if (blockCount[b] === 0) used++;
-      blockCount[b] = (blockCount[b] as number) + 1;
-      total++;
+      k = this.seed(c.cell[i] as number, k, walk);
     }
-    let sig = 0x811c9dc5;
-    for (let b = 0; b < goalFlag.length; b++) {
-      const weighted = (blockCount[b] as number) * used;
-      if (goalFlag[b]) {
-        if (weighted < total * FLOW_FIELD.goalLeaveFrac) goalFlag[b] = 0;
-      } else if (total > 0 && weighted >= total * FLOW_FIELD.goalEnterFrac) goalFlag[b] = 1;
-      if (goalFlag[b]) sig = Math.imul(sig ^ b, 0x01000193);
-    }
-    let k = 0;
-    if (total > 0) {
-      for (let i = 0; i < c.highWater; i++) {
-        if (!c.alive[i] || (turn[i] as number) >= 0) continue;
-        const cell = c.cell[i] as number;
-        if (goalFlag[this.blockOf(cell, n)]) this.goalCells[k++] = cell;
+    const p = s.units.pool;
+    const garrison = s.units.garrison;
+    const B = s.map.buildings;
+    for (let u = 0; u < p.highWater; u++) {
+      if (!p.alive[u]) continue;
+      const b = garrison[u] as number;
+      if (b < 0) {
+        k = this.seed(p.cell[u] as number, k, walk);
+        continue;
+      }
+      // Garrison: the cells around the building (zombies wear it down from there).
+      const x0 = (B.x[b] as number) - 1;
+      const y0 = (B.y[b] as number) - 1;
+      const x1 = (B.x[b] as number) + (B.w[b] as number);
+      const y1 = (B.y[b] as number) + (B.h[b] as number);
+      for (let y = Math.max(0, y0); y <= Math.min(n - 1, y1); y++) {
+        const edge = y === y0 || y === y1;
+        for (let x = x0; x <= x1; x += edge ? 1 : x1 - x0) {
+          if (x >= 0 && x < n) k = this.seed(y * n + x, k, walk);
+        }
       }
     }
+    for (let q = 0; q < k; q++) this.seedMark[this.goalCells[q] as number] = 0;
+    return k;
+  }
+
+  evaluate(s: SimState, tick: number): void {
+    const { goalFlag } = this;
+    const n = s.n;
+    let k = this.collect(s);
+    goalFlag.fill(0);
+    for (let q = 0; q < k; q++) goalFlag[this.blockOf(this.goalCells[q] as number, n)] = 1;
+    let sig = 0x811c9dc5;
+    for (let b = 0; b < goalFlag.length; b++) if (goalFlag[b]) sig = Math.imul(sig ^ b, 0x01000193);
     if (k === 0) {
       this.goalCells[k++] = this.centerCell;
       sig = Math.imul(sig ^ this.centerCell, 0x01000193) ^ 0x5a5a5a5a;

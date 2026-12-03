@@ -6,7 +6,7 @@ import { MORTAR, UNIT_BEHAVIOUR, UNITS } from '../../data/units/present';
 import { ZOMBIE_TYPE_SPECS } from '../../data/zombies/viral-types';
 import { ZT_COLOSSUS, ZT_WALKER } from '../horde/zombie-traits';
 import { finishStructure } from '../structures/structure-system';
-import { hitZombie } from './explosion';
+import { DT_INDEX, hitZombie } from './explosion';
 import { FX } from './fx';
 import { PT_SHELL, PT_TRACER } from './projectiles';
 import { emptyWorld, fxOf, pin, run, send, unitAt, zombieAt } from './test-fixtures';
@@ -78,11 +78,11 @@ describe('units: fire', () => {
     const w = emptyWorld();
     const z = zombieAt(w, 50, 50, ZT_COLOSSUS);
     const hp0 = w.s.zombies.hp[z] as number;
-    hitZombie(w.s, z, 100, 1, -1);
+    hitZombie(w.s, z, 100, DT_INDEX.smallArms, -1);
     const armor = ZOMBIE_TYPE_SPECS.colossus.armor;
     expect(hp0 - (w.s.zombies.hp[z] as number)).toBeCloseTo(100 * (1 - armor), 3);
     const hp1 = w.s.zombies.hp[z] as number;
-    hitZombie(w.s, z, 100, 0.5, -1);
+    hitZombie(w.s, z, 100, DT_INDEX.heavyArms, -1);
     expect(hp1 - (w.s.zombies.hp[z] as number)).toBeCloseTo(100 * (1 - armor * 0.5), 3);
   });
 

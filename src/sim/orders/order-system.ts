@@ -47,9 +47,9 @@ const STATUS: readonly OrderView['status'][] = ['pending', 'active', 'failing', 
  * PlaceUnit: buys a squad into the reserve. With an HQ it spawns on the nearest free walkable cell at the HQ,
  * without (free mode) at (x, y). Returns the slot or -1.
  */
-export function buyUnit(s: SimState, type: UnitTypeId, x: number, y: number): number {
+export function buyUnit(s: SimState, type: UnitTypeId, x: number, y: number, price?: number): number {
   const e = s.eco;
-  if (e.hq < 0) return placeUnit(s, type, x, y);
+  if (e.hq < 0) return placeUnit(s, type, x, y, price);
   const n = s.n;
   const p = s.units.pool;
   const taken = new Set<number>();
@@ -58,7 +58,7 @@ export function buyUnit(s: SimState, type: UnitTypeId, x: number, y: number): nu
   const c0 = s.cellOf(e.hqX, e.hqY);
   const c = nearestCell(n, c0 % n, Math.floor(c0 / n), (i) => s.walkable[i] === 1 && !taken.has(i));
   if (c < 0) return -1;
-  return placeUnit(s, type, ((c % n) + 0.5) * s.cellM, (Math.floor(c / n) + 0.5) * s.cellM);
+  return placeUnit(s, type, ((c % n) + 0.5) * s.cellM, (Math.floor(c / n) + 0.5) * s.cellM, price);
 }
 
 const finite = (...v: unknown[]): boolean => v.every((x) => typeof x === 'number' && Number.isFinite(x));
@@ -347,6 +347,7 @@ function fill(s: SimState, o: number, avail: Int32Array): void {
     for (let u = 0; u < p.highWater; u++) {
       if (!p.alive[u] || p.kind[u] !== t || (U.order[u] as number) >= 0 || U.broken[u]) continue;
       if (U.ostate[u] !== US_IDLE && U.ostate[u] !== US_RETURNING) continue;
+      if ((s.regiments.regOf[u] as number) >= 0) continue;
       if (strict && U.strength(u) <= UNIT_BEHAVIOUR.lossRetreatThreshold) continue;
       const dx = (p.posX[u] as number) - ax;
       const dy = (p.posY[u] as number) - ay;
@@ -423,6 +424,7 @@ function countAvailable(s: SimState, avail: Int32Array): number {
   for (let u = 0; u < p.highWater; u++) {
     if (!p.alive[u] || (U.order[u] as number) >= 0 || U.broken[u]) continue;
     if (U.ostate[u] !== US_IDLE && U.ostate[u] !== US_RETURNING) continue;
+    if ((s.regiments.regOf[u] as number) >= 0) continue;
     const t = p.kind[u] as number;
     avail[t] = (avail[t] as number) + 1;
     total++;
@@ -443,7 +445,7 @@ export function updateOrders(s: SimState, tick: number): void {
   const any = countAvailable(s, avail) > 0;
   for (let o = 0; o < O.highWater; o++) {
     if (!O.alive[o]) continue;
-    if (any && !O.lost[o] && O.stance[o] !== ST_RETREAT) fill(s, o, avail);
+    if (any && !O.lost[o] && O.stance[o] !== ST_RETREAT && s.regiments.ownerOf(o) < 0) fill(s, o, avail);
     updateStatus(s, o);
   }
 }
@@ -459,7 +461,8 @@ export function orderViews(s: SimState): {
   const p = U.pool;
   const orders: OrderView[] = [];
   for (let o = 0; o < O.highWater; o++) {
-    if (!O.alive[o]) continue;
+    // Regiment orders are shown as regiments (MissionView.regiments).
+    if (!O.alive[o] || s.regiments.ownerOf(o) >= 0) continue;
     const requested: OrderView['requested'] = {};
     for (let t = 0; t < NT; t++) {
       const c = O.request[o * NT + t] as number;

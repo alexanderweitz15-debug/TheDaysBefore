@@ -11,13 +11,22 @@ import { PH_ENDED } from '../economy/mission';
 import { CS_SHELTERED } from '../population/civilian-traits';
 import type { SimState } from '../state';
 import { soldiersAlive, squadsNear } from './recorder';
+import { starveHorde, strandedProgress, updateStranded } from './stranded';
 
-export const VICTORY_KINDS: readonly VictoryKind[] = ['eradication', 'evacuation', 'hold', 'containment'];
+export const VICTORY_KINDS: readonly VictoryKind[] = [
+  'eradication',
+  'evacuation',
+  'hold',
+  'containment',
+  'stranded',
+];
 export const DEFEAT_REASONS: readonly DefeatReason[] = ['hqLost', 'populationLost', 'timeLimit', 'surrender'];
 export const VK_ERADICATION = 0;
 export const VK_EVACUATION = 1;
 export const VK_HOLD = 2;
 export const VK_CONTAINMENT = 3;
+/** Always active, never listed among the scenario objectives (outcome/stranded.ts). */
+export const VK_STRANDED = 4;
 const DR_HQ = 0;
 const DR_POPULATION = 1;
 const DR_TIME = 2;
@@ -44,6 +53,9 @@ export class MissionResult {
   peakInfected = 0;
   hqOverrunSince = -1;
   containSince = -1;
+  /** Stranded: tick since which no zombie reaches a human (-1 while one does); last attack/infection/death of a human. */
+  strandedSince = -1;
+  lastHarm = -1;
   // Live values, refreshed at every evaluation.
   saved = 0;
   savedInfected = 0;
@@ -77,6 +89,8 @@ export class MissionResult {
       this.peakInfected,
       this.hqOverrunSince,
       this.containSince,
+      this.strandedSince,
+      this.lastHarm,
       this.saved,
       this.soldiers,
     ];
@@ -89,7 +103,8 @@ export function setupResult(s: SimState, sc: ScenarioDef): void {
   r.kindCount = 0;
   for (const k of sc.victory.kinds) {
     const i = VICTORY_KINDS.indexOf(k);
-    if (i >= 0 && !r.kinds.subarray(0, r.kindCount).includes(i)) r.kinds[r.kindCount++] = i;
+    if (i >= 0 && i !== VK_STRANDED && !r.kinds.subarray(0, r.kindCount).includes(i))
+      r.kinds[r.kindCount++] = i;
   }
   r.all = sc.victory.all;
   r.unlosable = sc.unlosable === true;
@@ -232,7 +247,9 @@ function hqCheck(s: SimState, tick: number): boolean {
 /** GDD 4 step 15: refreshes live values, then defeat before victory. */
 export function evaluateOutcome(s: SimState, tick: number): void {
   const r = s.result;
-  if (!r.active || r.ended || tick % VICTORY.evaluateEveryTicks !== 0) return;
+  if (!r.active || r.ended) return;
+  updateStranded(s, tick);
+  if (tick % VICTORY.evaluateEveryTicks !== 0) return;
   refreshLive(s);
   objectives(s, tick);
   if (!r.unlosable) {
@@ -260,5 +277,14 @@ export function evaluateOutcome(s: SimState, tick: number): void {
       if (first < 0) first = k;
     } else every = false;
   }
-  if (r.all ? every : any) endMission(s, true, first, tick);
+  if (r.all ? every : any) {
+    endMission(s, true, first, tick);
+    return;
+  }
+  r.progress[VK_STRANDED] = strandedProgress(s, tick);
+  if (r.progress[VK_STRANDED] === 1) {
+    s.stats.moment('zombiesStranded', tick, s.eco.hqX, s.eco.hqY);
+    endMission(s, true, VK_STRANDED, tick);
+    starveHorde(s);
+  }
 }

@@ -3,7 +3,8 @@
 import { TERRAIN } from '../../core/types/map';
 import { STRUCTURES } from '../../data/buildings/defense';
 import { MORTAR, UNIT_BEHAVIOUR } from '../../data/units/present';
-import { ZT_WALKER } from '../horde/zombie-traits';
+import { TYPE_SPECIAL } from '../horde/zombie-traits';
+import { MUT_SWARM_SENSE } from '../mutation/mutation';
 import type { SimState } from '../state';
 import { SK, SS_DONE } from '../structures/kinds';
 import { lineClear } from './line';
@@ -94,7 +95,7 @@ export function findTarget(
               const by = zy - sy;
               const ds = bx * bx + by * by;
               if (ds > max2 || ds < min2) continue;
-              const score = specials && z.kind[j] === ZT_WALKER ? dq + SPECIAL_PENALTY : dq;
+              const score = specials && !isSpecialTarget(s, j) ? dq + SPECIAL_PENALTY : dq;
               if (score >= bestScore || (score === bestScore && j > best)) continue;
               if (!lineClear(n, clear, sx / cm, sy / cm, zx / cm, zy / cm, ids, own)) continue;
               best = j;
@@ -137,7 +138,7 @@ function spot(s: SimState, tick: number): void {
         s,
         p.posX[u] as number,
         p.posY[u] as number,
-        MORTAR.spotRadiusM + (s.units.rangeBonus[u] as number),
+        MORTAR.spotRadiusM * s.research.spotFactor + (s.units.rangeBonus[u] as number),
         tick,
       );
   const S = s.structures;
@@ -148,7 +149,7 @@ function spot(s: SimState, tick: number): void {
         s,
         S.cx[i] as number,
         S.cy[i] as number,
-        MORTAR.spotRadiusM + STRUCTURES.watchtower.sightBonusM,
+        MORTAR.spotRadiusM * s.research.spotFactor + STRUCTURES.watchtower.sightBonusM,
         tick,
       );
 }
@@ -236,4 +237,14 @@ export function towerBonus(s: SimState, x: number, y: number): number {
   return s.structures.nearestDone(s, 'watchtower', x, y, UNIT_BEHAVIOUR.towerRadiusM) >= 0
     ? STRUCTURES.watchtower.sightBonusM
     : 0;
+}
+
+/** Snipers prefer special types; with swarm sense they hide in the mass (cell with SWARM_COVER zombies or more). */
+const SWARM_COVER = 3;
+function isSpecialTarget(s: SimState, j: number): boolean {
+  if (!TYPE_SPECIAL[s.zombies.kind[j] as number]) return false;
+  return !(
+    (s.zt.mut[j] as number) & MUT_SWARM_SENSE &&
+    (s.zombieCells[s.zombies.cell[j] as number] as number) >= SWARM_COVER
+  );
 }

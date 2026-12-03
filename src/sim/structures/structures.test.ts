@@ -6,6 +6,8 @@ import { UNITS } from '../../data/units/present';
 import { ZOMBIE_TYPE_SPECS } from '../../data/zombies/viral-types';
 import { FX } from '../combat/fx';
 import { emptyWorld, pin, run, send, unitAt, zombieAt } from '../combat/test-fixtures';
+import { R } from '../economy/economy';
+import { missionWorld } from '../economy/test-fixtures';
 import { ZT_COLOSSUS } from '../horde/zombie-traits';
 import type { CityWorld } from '../world';
 import { placeCivilians } from '../world-setup';
@@ -207,11 +209,11 @@ describe('blocking and pressure', () => {
       expect(s.zombieWalk[c]).toBe(0);
       expect(s.civWalk[c]).toBe(0);
     }
+    // A zombie lured by a civilian across the wall presses against it but never crosses.
+    const z = zombieAt(w, 44, 50);
     const jobs = s.flow.jobs;
     run(w, STRUCTURE_RULES.repathDebounceTicks + 2 * 40 + 1);
     expect(s.flow.jobs).toBeGreaterThan(jobs);
-    // A zombie lured by a civilian across the wall presses against it but never crosses.
-    const z = zombieAt(w, 44, 50);
     placeCivilians(s, 56, 50, 1, 100_000);
     let crossed = false;
     run(w, 10 * TICK_RATE, () => {
@@ -397,5 +399,87 @@ describe('gates, mines, charges, towers, depots, demolition', () => {
     }
     expect(w.structures().length).toBe(0);
     expect(SK.depot).toBeGreaterThan(0);
+  });
+});
+
+describe('wall perimeter and gates in walls (M5c)', () => {
+  const perimeter = (w: CityWorld, points: number[], kind: 'wall' | 'barricade' = 'wall') =>
+    send(w, { playerId: 0, type: 'PlaceWallPerimeter', payload: { points, kind } });
+  const wallCells = (w: CityWorld): number => {
+    let n = 0;
+    for (let c = 0; c < w.s.cells; c++) {
+      const i = w.s.structAt[c] as number;
+      if (i >= 0 && w.s.structures.kind[i] === SK.wall) n++;
+    }
+    return n;
+  };
+
+  it('closes the polygon: every edge incl. the closing one is walled; < 4 points or off-map refused', () => {
+    const w = emptyWorld();
+    perimeter(w, [20, 20, 80, 20, 80, 80]);
+    expect(slots(w).length).toBe(0);
+    perimeter(w, [20, 20, 80, 20, 80, 80, -5, 80]);
+    expect(slots(w).length).toBe(0);
+    const b0 = w.s.counters.budget;
+    perimeter(w, [20, 20, 80, 20, 80, 80, 20, 80]);
+    expect(slots(w).length).toBeGreaterThan(0);
+    expect(w.s.counters.budget).toBeLessThan(b0);
+    // The closing edge (20,80)-(20,20) is built too.
+    const left = w.s.structAt[w.s.cellOf(20, 50)] as number;
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(w.s.structures.kind[left]).toBe(SK.wall);
+  });
+
+  it('all or nothing: short of money or material nothing is built or paid; enough closes the ring', () => {
+    // Ring of 240 m: 960 material for walls (4 per m).
+    const ring = [20, 20, 80, 20, 80, 80, 20, 80];
+    const short = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });
+    const e = short.s.eco;
+    const m0 = e.amount[R.material] as number;
+    const b0 = short.s.counters.budget;
+    perimeter(short, ring);
+    expect(slots(short).length).toBe(0);
+    expect(e.amount[R.material]).toBe(m0);
+    expect(short.s.counters.budget).toBe(b0);
+    // Material enough, money not.
+    const poor = missionWorld({ startResources: { money: 500, material: 2000, personnel: 30 } });
+    perimeter(poor, ring);
+    expect(slots(poor).length).toBe(0);
+    expect(poor.s.counters.budget).toBe(500);
+
+    const rich = missionWorld({ startResources: { money: 100_000, material: 2000, personnel: 30 } });
+    const r0 = rich.s.eco.amount[R.material] as number;
+    perimeter(rich, ring);
+    expect(slots(rich).length).toBeGreaterThan(0);
+    const spent = r0 - (rich.s.eco.amount[R.material] as number);
+    expect(spent).toBeGreaterThan(400);
+    for (const [x, y] of [
+      [50, 20],
+      [80, 50],
+      [50, 80],
+      [20, 50],
+    ] as const) {
+      const i = rich.s.structAt[rich.s.cellOf(x, y)] as number;
+      expect(i).toBeGreaterThanOrEqual(0);
+      expect(rich.s.structures.kind[i]).toBe(SK.wall);
+    }
+    // The dry run leaves no marks: off the ring every cell is free.
+    for (let c = 0; c < rich.s.cells; c++) expect(rich.s.structAt[c]).toBeGreaterThanOrEqual(-1);
+  });
+
+  it('a gate on an existing wall replaces that stretch; the rest of the wall stays', () => {
+    const w = emptyWorld();
+    place(w, 'wall', [20, 50, 80, 50]);
+    finishAll(w);
+    const before = wallCells(w);
+    place(w, 'gate', [50, 50], 0);
+    const g = w.s.structAt[w.s.cellOf(50, 50)] as number;
+    expect(g).toBeGreaterThanOrEqual(0);
+    expect(w.s.structures.kind[g]).toBe(SK.gate);
+    const after = wallCells(w);
+    expect(after).toBeLessThan(before);
+    expect(after).toBeGreaterThan(before - 4);
+    expect(w.s.structures.kind[w.s.structAt[w.s.cellOf(30, 50)] as number]).toBe(SK.wall);
+    expect(w.s.structures.state[w.s.structAt[w.s.cellOf(70, 50)] as number]).toBe(SS_DONE);
   });
 });

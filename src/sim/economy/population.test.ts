@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CIVILIAN_ALERT } from '../../data/agents/civilians';
-import { DECREES, MORALE, POPULATION } from '../../data/economy/economy';
+import { DECREES, MORALE, PERSONNEL, POPULATION } from '../../data/economy/economy';
 import { UNITS } from '../../data/units/present';
 import { emptyWorld, unitAt } from '../combat/test-fixtures';
 import { loseMorale } from '../combat/unit-damage';
 import { R } from './economy';
-import { productionFactor } from './production';
+import { PASS_MIN, productionFactor } from './production';
 import { missionWorld, passes, send } from './test-fixtures';
 
 const assign = (w: ReturnType<typeof missionWorld>, workers: number, conscripts: number, helpers: number) =>
@@ -29,20 +29,33 @@ describe('population: assignment', () => {
     expect(p.workers).toBe(Math.floor(p.total * 0.5));
   });
 
-  it('conscripts form militia squads next to the HQ, paid with militiaCost, at most one per conscriptsPerMilitia', () => {
-    const w = missionWorld({ population: 200, startResources: { budget: 10_000 } });
-    assign(w, 0, 50, 0);
-    passes(w, 60);
-    const conscripts = Math.floor((w.civilianCount * 50) / 100);
-    const expected = Math.min(
-      POPULATION.militiaMaxSquads,
-      Math.floor(conscripts / POPULATION.conscriptsPerMilitia),
-    );
-    expect(expected).toBeGreaterThan(0);
-    expect(w.unitCount).toBe(expected);
-    expect(w.units().every((u) => u.type === POPULATION.militiaUnitType)).toBe(true);
-    expect(w.s.eco.militia).toBe(expected);
-    expect(POPULATION.militiaUnitType).toBe('militia');
+  it('personnel flows in from conscripts and a quarter of the helpers: 3 % of the pool per minute x morale', () => {
+    const inflow = (
+      conscripts: number,
+      helpers: number,
+      morale: number,
+    ): [number, ReturnType<typeof missionWorld>] => {
+      const w = missionWorld({ population: 200 });
+      assign(w, 0, conscripts, helpers);
+      w.s.eco.morale = morale;
+      const p0 = w.s.eco.amount[R.personnel] as number;
+      passes(w, 1);
+      return [(w.s.eco.amount[R.personnel] as number) - p0, w];
+    };
+    const [base, w] = inflow(20, 20, 50);
+    const e = w.s.eco;
+    const pool = Math.floor((e.population * (20 + PERSONNEL.helperWeight * 20)) / 100) + e.volunteers;
+    expect(base).toBeCloseTo(pool * PERSONNEL.inflowSharePerMin * 0.5 * PASS_MIN, 6);
+    expect(e.recruited).toBeCloseTo(base, 9);
+    // Morale scales it; helpers count a quarter; no conscripts and no helpers: nothing.
+    expect(inflow(20, 20, 100)[0]).toBeCloseTo(2 * base, 6);
+    expect(inflow(20, 0, 50)[0]).toBeLessThan(base);
+    expect(inflow(0, 0, 50)[0]).toBe(0);
+    // The pool shrinks by everyone recruited: the next pass brings less.
+    const p1 = e.amount[R.personnel] as number;
+    e.morale = 50;
+    passes(w, 1);
+    expect((e.amount[R.personnel] as number) - p1).toBeLessThan(base);
   });
 
   it('militia is its own type: PlaceUnit refuses it, it loses morale faster than infantry (GDD 9)', () => {
@@ -63,18 +76,20 @@ describe('population: assignment', () => {
 
 describe('population: morale', () => {
   it('morale moves toward the sum of its factors at ratePerMin; hunger and conscription lower it', () => {
-    const fed = missionWorld({ startResources: { budget: 6000, food: 3000 } });
-    const hungry = missionWorld({ startResources: { budget: 6000, food: 0 } });
-    const drafted = missionWorld({ startResources: { budget: 6000, food: 3000 } });
+    const fed = missionWorld();
+    const hungry = missionWorld();
+    hungry.s.eco.amount[R.food] = 0;
+    const drafted = missionWorld();
     assign(drafted, 30, 50, 0);
     for (const w of [fed, hungry, drafted]) passes(w, 60);
     expect(factor(fed, 'food')).toBe(MORALE.foodOk);
     expect(factor(hungry, 'food')).toBe(MORALE.hunger);
     expect(factor(drafted, 'conscription')).toBe(-5 * POPULATION.conscriptMoralePenaltyPer10Pct);
-    expect(hungry.s.eco.morale).toBeLessThan(fed.s.eco.morale);
-    expect(drafted.s.eco.morale).toBeLessThan(fed.s.eco.morale);
     // One minute moves at most ratePerMin.
     expect(Math.abs(fed.s.eco.morale - MORALE.start)).toBeLessThanOrEqual(MORALE.ratePerMin + 1e-6);
+    for (const w of [fed, hungry, drafted]) passes(w, 120);
+    expect(hungry.s.eco.morale).toBeLessThan(fed.s.eco.morale);
+    expect(drafted.s.eco.morale).toBeLessThan(fed.s.eco.morale);
     const sum = fed.mission().moraleFactors.reduce((a, f) => a + f.value, 0);
     // Close to the target it settles there.
     fed.s.eco.morale = sum - 0.05;
@@ -160,6 +175,6 @@ describe('population: decrees', () => {
     decree(w, 'earlyEvacuation', false);
     decree(w, 'earlyEvacuation', true);
     expect(w.s.eco.evacuated).toBe(before - w.civilianCount);
-    expect(w.s.eco.amount[R.budget]).toBeGreaterThanOrEqual(0);
+    expect(w.s.eco.amount[R.money]).toBeGreaterThanOrEqual(0);
   });
 });

@@ -59,4 +59,26 @@ export function hashWorld(h: HashState, s: SimState, mapHash: number): void {
     for (const v of [...s.eco.hashValues(), ...s.mission.hashValues()]) hashU32(h, v);
     for (const v of s.result.hashValues()) hashU32(h, v);
   }
+  // Regiments only once used: older worlds keep their hash.
+  if (s.regiments.used) {
+    hashU32(h, 0x5265);
+    for (const a of s.regiments.hashArrays()) hashView(h, a);
+  }
+  // Extended (M6) state only once in use: worlds without it keep the M5 hash.
+  if (s.extended) {
+    hashU32(h, 0x6d36);
+    for (const a of s.zt.hashArrays(zhw)) hashView(h, a);
+    hashView(h, Float64Array.of(...s.outbreak.extHashValues(), s.specialsLive ? 1 : 0));
+    hashView(h, s.dmgFactor);
+    for (const a of [
+      ...s.hazards.hashArrays(),
+      ...s.sewer.hashArrays(),
+      ...s.mutation.hashArrays(),
+      ...s.research.hashArrays(),
+      ...s.codex.hashArrays(),
+      ...s.expeditions.hashArrays(),
+    ])
+      hashView(h, a);
+    hashView(h, s.structures.corrosion.subarray(0, s.structures.highWater));
+  }
 }

@@ -2,19 +2,23 @@
 // armor, ammo, tracers and mortar shells, MG suppression cones, gunfire noise, morale, depot resupply and medics.
 // Allocation-free.
 import { TICK_RATE } from '../../core/loop';
+import { SUPPLY } from '../../data/economy/economy';
 import {
-  ARMOR_PENETRATION,
   type DamageType,
   ECONOMY_M3,
   MORTAR,
   UNIT_BEHAVIOUR,
   UNIT_ENGINE,
+  UNIT_TYPE_ORDER,
 } from '../../data/units/present';
+import { R } from '../economy/economy';
 import { ZT_COLOSSUS, ZT_SCREAMER } from '../horde/zombie-traits';
+import { decontaminate } from '../infection/hazards';
 import { atan2Angle, cosU, RAD_PER_UNIT, unitsFromRad } from '../math/trig';
+import { DT_EXPLOSIVE } from '../mutation/mutation';
 import { sightBonus } from '../orders/garrison';
 import type { SimState } from '../state';
-import { explode, hitZombie } from './explosion';
+import { burnArea, DT_INDEX, explode, hitZombie } from './explosion';
 import { FX } from './fx';
 import { PT_SHELL, PT_TRACER } from './projectiles';
 import { aimMortar, findTarget } from './targeting';
@@ -37,7 +41,12 @@ import {
 } from './units';
 
 const DT = 1 / TICK_RATE;
-const UT_PEN = Float32Array.from(UT_DAMAGE_TYPE, (t) => ARMOR_PENETRATION[t as DamageType]);
+const UT_DT = Uint8Array.from(UT_DAMAGE_TYPE, (t) => DT_INDEX[t as DamageType]);
+/** Direct-fire area weapons (incendiary): hits burn an area around the target. */
+const UT_BURN = Uint8Array.from(UT_DAMAGE_TYPE, (t, i) =>
+  t === 'fire' && (UT_AREA[i] as number) > 0 && !UT_INDIRECT[i] ? 1 : 0,
+);
+const UT_CLEAN = Uint8Array.from(UNIT_TYPE_ORDER, (t) => (t === 'cbrn' ? 1 : 0));
 const COS_CONE = cosU(unitsFromRad(UNIT_BEHAVIOUR.suppressionConeRad));
 const SUPPRESS_MARK_TICKS = Math.max(1, Math.floor(UNIT_BEHAVIOUR.suppressionTicks / 3));
 
@@ -99,7 +108,7 @@ function advanceProjectiles(s: SimState, tick: number): void {
       p.release(i);
       if (kind === PT_SHELL)
         explode(s, x, y, r, dmg, FX.explosion, {
-          pen: ARMOR_PENETRATION.explosive,
+          dt: DT_EXPLOSIVE,
           owner,
           source: -1,
           structures: false,
@@ -148,28 +157,52 @@ function perSecond(s: SimState, u: number): void {
   }
   if (terror > 0) loseMorale(s, u, terror * UNIT_BEHAVIOUR.moraleLossPerTerrorPerS);
   else U.morale[u] = Math.min(1, (U.morale[u] as number) + UNIT_BEHAVIOUR.moraleRecoveryPerS);
-  // Depot resupply.
+  // Resupply: full rate at depots and the HQ; in missions anywhere at the field share (automatic supply).
   const maxAmmo = UT_AMMO[t] as number;
-  if (
-    maxAmmo > 0 &&
-    (U.ammo[u] as number) < maxAmmo &&
-    (s.structures.nearestDone(s, 'depot', x, y, s.structures.depotRadius) >= 0 ||
-      s.eco.nearHq(x, y, s.structures.depotRadius))
-  ) {
-    const ammo = U.ammo[u] as number;
-    U.ammo[u] = ammo + s.eco.drawAmmo(Math.min(maxAmmo - ammo, maxAmmo * ECONOMY_M3.depotResupplyPerS));
+  if (maxAmmo > 0 && (U.ammo[u] as number) < maxAmmo) {
+    const atDepot =
+      s.structures.nearestDone(s, 'depot', x, y, s.structures.depotRadius) >= 0 ||
+      s.eco.nearHq(x, y, s.structures.depotRadius);
+    if (atDepot || s.eco.active) {
+      const ammo = U.ammo[u] as number;
+      const rate =
+        maxAmmo *
+        ECONOMY_M3.depotResupplyPerS *
+        s.research.resupplyFactor *
+        (atDepot ? 1 : SUPPLY.fieldResupplyShare);
+      U.ammo[u] = ammo + s.eco.drawAmmo(Math.min(maxAmmo - ammo, rate));
+    }
   }
-  // Medics heal nearby squads (not beyond their living members).
+  // CBRN squads decontaminate (spores, gas, ground; water at the waterworks).
+  if (UT_CLEAN[t]) decontaminate(s, x, y, U.strength(u));
+  // Medics heal nearby squads (not beyond their living members) and collect pathogen samples. Missions: healing
+  // uses medicine; a shortage heals only the covered share.
   if (UT_HEAL[t]) {
+    if (s.research.samplesOut > 0) s.research.collectSamples(s, x, y);
     const hr = UNIT_BEHAVIOUR.healRadiusM;
     const amount = UNIT_BEHAVIOUR.healHpPerS * U.strength(u);
+    let share = 1;
+    if (s.eco.active) {
+      let need = 0;
+      for (let v = 0; v < p.highWater; v++) {
+        if (!p.alive[v]) continue;
+        const dx = (p.posX[v] as number) - x;
+        const dy = (p.posY[v] as number) - y;
+        if (dx * dx + dy * dy > hr * hr) continue;
+        const cap = (U.members[v] as number) * (UT_HP[p.kind[v] as number] as number);
+        need += Math.max(0, Math.min(amount, cap - (p.hp[v] as number)));
+      }
+      const want = need * SUPPLY.medicinePerHp;
+      share = want > 0 ? s.eco.draw(R.medicine, want) / want : 0;
+    }
+    if (share <= 0) return;
     for (let v = 0; v < p.highWater; v++) {
       if (!p.alive[v]) continue;
       const dx = (p.posX[v] as number) - x;
       const dy = (p.posY[v] as number) - y;
       if (dx * dx + dy * dy > hr * hr) continue;
       const cap = (U.members[v] as number) * (UT_HP[p.kind[v] as number] as number);
-      p.hp[v] = Math.min(cap, (p.hp[v] as number) + amount);
+      p.hp[v] = Math.min(cap, (p.hp[v] as number) + amount * share);
     }
   }
 }
@@ -282,7 +315,14 @@ export function fireUnits(s: SimState, tick: number): void {
       for (; shots > 0; shots--) {
         if (rng.nextFloat() >= chance) continue;
         hit = true;
-        if (hitZombie(s, tg, dmg, UT_PEN[t] as number, u)) {
+        if (UT_BURN[t]) {
+          burnArea(s, tx, ty, UT_AREA[t] as number, dmg, u);
+          if (!z.alive[tg]) {
+            target[u] = -1;
+            U.nextScan[u] = tick + 1;
+            break;
+          }
+        } else if (hitZombie(s, tg, dmg, UT_DT[t] as number, u)) {
           target[u] = -1;
           U.nextScan[u] = tick + 1;
           break;

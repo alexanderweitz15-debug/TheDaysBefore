@@ -1,10 +1,18 @@
-// Zombie movement (GDD 8 rules 1-4): direct target in sight, else noise gradient blended with the flow field
+// Zombie movement (GDD 8 rules 1-4): reachable target in sight, else noise gradient blended with the hunting field
 // (weight per type), separation, density cap, no movement into buildings or water. Speed per type with patient
 // zero aura and scream boost. Allocation-free.
 import { cosU, sinU } from '../math/trig';
 import type { SimState } from '../state';
 import { DIR_NONE, DIR_X, DIR_Y } from './flow-field';
-import { TYPE_DIAMETER, TYPE_NOISE_SHARE, TYPE_SPEED } from './zombie-traits';
+import {
+  TF_FLEES,
+  TF_FLY,
+  TYPE_DIAMETER,
+  TYPE_FLAGS,
+  TYPE_NOISE_SHARE,
+  TYPE_SPEED,
+  ZF_CLIMB,
+} from './zombie-traits';
 
 export interface ZombieMoveParams {
   readonly dt: number;
@@ -86,6 +94,9 @@ function findTarget(s: SimState, x: number, y: number, sight: number): number {
   return best;
 }
 
+/** Same terrain component; -1 (a garrison inside its building) counts as reachable, the building takes the pressure. */
+const sameSide = (a: number, b: number): boolean => a < 0 || a === b;
+
 export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): void {
   const z = s.zombies;
   const { posX, posY, velX, velY, alive, cell, target, kind } = z;
@@ -98,7 +109,9 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
   const aura2 = pz >= 0 ? p.auraRadiusM * p.auraRadiusM : -1;
   const civ = s.civilians;
   const { n, cellM, zombieCells, flow, rng, slowAt, suppressUntil } = s;
-  const walkable = s.zombieWalk;
+  const zombieWalk = s.zombieWalk;
+  const terrainWalk = s.terrainWalk;
+  const { speedMul, flags } = s.zt;
   const unitTarget = s.zt.unitTarget;
   const up = s.units.pool;
   const hasUnits = up.count > 0;
@@ -111,6 +124,7 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
   const maxXY = s.sizeM - 1e-3;
   const sight2 = p.sightM * p.sightM;
   const hw = z.highWater;
+  const label = s.reach.label;
 
   for (let i = 0; i < hw; i++) {
     if (!alive[i]) continue;
@@ -125,6 +139,10 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
     if ((i + tick) % p.targetScanInterval === 0) {
       t = findTarget(s, x, y, p.sightM);
       ut = hasUnits ? findUnit(s, x, y, p.sightM) : -1;
+      // Humans across water or behind buildings are out of reach: follow the hunting field instead.
+      const own = label[c0] as number;
+      if (t >= 0 && !sameSide(label[civ.cell[t] as number] as number, own)) t = -1;
+      if (ut >= 0 && !sameSide(label[up.cell[ut] as number] as number, own)) ut = -1;
       // Squads and civilians are both humans: chase the nearer one.
       if (ut >= 0 && t >= 0) {
         const cx = (civ.posX[t] as number) - x;
@@ -146,12 +164,18 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
     target[i] = t;
     unitTarget[i] = ut;
 
-    // Desired direction: target, else flow field (rules 2/3), else keep heading.
+    // Desired direction: target, else the hunting field (rules 2/3), else keep heading.
     let dx = 0;
     let dy = 0;
+    const tf = TYPE_FLAGS[type] as number;
     if (ut >= 0) {
       dx = (up.posX[ut] as number) - x;
       dy = (up.posY[ut] as number) - y;
+      // Puppeteers avoid the fight (GDD 8 type 13).
+      if (tf & TF_FLEES) {
+        dx = -dx;
+        dy = -dy;
+      }
     } else if (t >= 0) {
       dx = (civ.posX[t] as number) - x;
       dy = (civ.posY[t] as number) - y;
@@ -228,7 +252,7 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
       }
     }
 
-    let speed = TYPE_SPEED[type] as number;
+    let speed = (TYPE_SPEED[type] as number) * (speedMul[i] as number);
     if (aura2 >= 0 && i !== pz) {
       const ax = x - pzX;
       const ay = y - pzY;
@@ -246,6 +270,8 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
       vy *= speed / len;
     }
 
+    // Crows fly and climbers climb over structures (terrain still blocks).
+    const walkable = tf & TF_FLY || (flags[i] as number) & ZF_CLIMB ? terrainWalk : zombieWalk;
     // Move; never into buildings, water or full cells. Slide along one axis if the diagonal is blocked.
     // Round to float32 first so the cell matches the stored position exactly.
     let nx = Math.fround(Math.min(Math.max(x + vx * p.dt, 0), maxXY));

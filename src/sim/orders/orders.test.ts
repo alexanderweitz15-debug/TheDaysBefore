@@ -55,7 +55,7 @@ function near(w: CityWorld, x: number, y: number): [number, number] {
 
 describe('orders: reserve', () => {
   it('PlaceUnit buys into the reserve at the HQ in missions, at the point in free mode', () => {
-    const m = missionWorld({ startResources: { budget: 50_000, material: 400, food: 1500 } });
+    const m = missionWorld({ startResources: { money: 50_000, material: 400, personnel: 30 } });
     const { hqX, hqY } = m.s.eco;
     send(m, { type: 'PlaceUnit', playerId: 0, payload: { unitType: 'infantry', x: 10, y: 10 } });
     send(m, { type: 'PlaceUnit', playerId: 0, payload: { unitType: 'infantry', x: 900, y: 900 } });
@@ -77,7 +77,7 @@ describe('orders: reserve', () => {
   });
 
   it('idle reserve squads at the HQ engage zombies near their spot and walk back', () => {
-    const m = missionWorld({ startResources: { budget: 50_000, material: 400, food: 1500 } });
+    const m = missionWorld({ startResources: { money: 50_000, material: 400, personnel: 30 } });
     send(m, { type: 'PlaceUnit', playerId: 0, payload: { unitType: 'infantry', x: 0, y: 0 } });
     const p = m.s.units.pool;
     const hx = p.posX[0] as number;

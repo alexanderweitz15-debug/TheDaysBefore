@@ -9,7 +9,10 @@ export const SEED = 31337;
 
 export const missionOptions = (): WorldOptions => ({
   size: 'small',
-  scenario: scenario({ classicStart: true, startResources: { budget: 50_000, material: 5_000, food: 1500 } }),
+  scenario: scenario({
+    classicStart: true,
+    startResources: { money: 50_000, material: 5_000, personnel: 500 },
+  }),
 });
 
 /** Commands by tick, relative to the HQ; covers units, structures, zones and the outbreak. */

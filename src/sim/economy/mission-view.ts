@@ -1,12 +1,26 @@
 // MissionView for the UI (once per second) and the mission commands (GDD 6).
-import type { Command, ResourceId } from '../../core/commands';
+import type { Command, ResourceId, SupplyId } from '../../core/commands';
 import type { EconomyBuildingView, MissionView, ResourceView } from '../../core/types/mission';
 import type { MissionOutcome } from '../../core/types/outcome';
-import { ECONOMY_RULES } from '../../data/economy/economy';
+import { ECONOMY_RULES, type StockId } from '../../data/economy/economy';
+import { sewerView } from '../infection/sewer';
+import { regimentViews } from '../orders/regiments';
 import { DEFEAT_REASONS, DR_SURRENDER, endMission, VICTORY_KINDS } from '../outcome/result';
 import { objectiveViews, scoreView } from '../outcome/score';
+import { expeditionTargetViews, expeditionViews } from '../research/expeditions';
+import { mutationView, researchView } from '../research/research';
 import type { SimState } from '../state';
-import { BOTTLENECKS, DECREE_IDS, EB_KINDS, MORALE_FACTORS, NR, R, RESOURCES } from './economy';
+import {
+  BOTTLENECKS,
+  DECREE_IDS,
+  EB_KINDS,
+  MORALE_FACTORS,
+  NR,
+  R,
+  RESOURCES,
+  STOCKS,
+  SUPPLIES,
+} from './economy';
 import {
   investigateWarning,
   PH_FARM,
@@ -54,7 +68,11 @@ function resources(s: SimState): Record<ResourceId, ResourceView> {
   for (const id of RESOURCES) {
     const r = R[id] as number;
     const amount =
-      r === R.budget ? s.counters.budget + (e.active ? (e.amount[r] as number) : 0) : (e.amount[r] as number);
+      r === R.money
+        ? s.counters.budget + (e.active ? (e.amount[r] as number) : 0)
+        : r === R.personnel
+          ? Math.floor(e.amount[r] as number)
+          : (e.amount[r] as number);
     const span = p - p0;
     const perMin =
       e.active && span > 0
@@ -67,6 +85,13 @@ function resources(s: SimState): Record<ResourceId, ResourceView> {
   return out;
 }
 
+/** Coverage 0..1 per automatic supply (1 in free mode). */
+function supplyView(s: SimState): Record<SupplyId, number> {
+  const out = {} as Record<SupplyId, number>;
+  for (const id of SUPPLIES) out[id] = s.eco.supply(R[id] as number);
+  return out;
+}
+
 function buildings(s: SimState): EconomyBuildingView[] {
   const e = s.eco;
   const ratio = e.powerDemand > 0 ? Math.min(1, e.powerSupply / e.powerDemand) : 1;
@@ -74,10 +99,11 @@ function buildings(s: SimState): EconomyBuildingView[] {
   for (let i = 0; i < e.highWater; i++) {
     if (!e.alive[i]) continue;
     const k = e.kind[i] as number;
-    const outputPerMin: Partial<Record<ResourceId, number>> = {};
+    // Supplies too (core type lists ResourceId only; wish: ResourceId | SupplyId).
+    const outputPerMin: Partial<Record<StockId, number>> = {};
     for (let r = 0; r < NR; r++) {
       const v = e.output[i * NR + r] as number;
-      if (v > 0) outputPerMin[RESOURCES[r] as ResourceId] = v;
+      if (v > 0) outputPerMin[STOCKS[r] as StockId] = v;
     }
     out.push({
       id: e.id[i] as number,
@@ -87,7 +113,7 @@ function buildings(s: SimState): EconomyBuildingView[] {
       workers: e.workers[i] as number,
       workersNeeded: EB_WORKERS[k] as number,
       powered: (EB_POWER[k] as number) <= 0 || ratio >= 1,
-      outputPerMin,
+      outputPerMin: outputPerMin as EconomyBuildingView['outputPerMin'],
       bottleneck: (e.progress[i] as number) < 1 ? null : (BOTTLENECKS[e.bottleneck[i] as number] ?? null),
     });
   }
@@ -126,6 +152,8 @@ export function missionView(s: SimState): MissionView {
     classicStart: m.active ? m.classic : false,
     outbreakPressure: m.pressure,
     resources: resources(s),
+    supply: supplyView(s),
+    regiments: regimentViews(s),
     buildings: buildings(s),
     population: {
       total,
@@ -141,6 +169,12 @@ export function missionView(s: SimState): MissionView {
     objectives: objectiveViews(s),
     score: scoreView(s),
     outcome: outcomeView(s),
+    research: researchView(s),
+    expeditions: expeditionViews(s),
+    mutation: mutationView(s),
+    codex: { unlocked: s.codex.ids() },
+    sewer: sewerView(s),
+    expeditionTargets: expeditionTargetViews(s),
   };
 }
 

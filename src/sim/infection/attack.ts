@@ -7,7 +7,8 @@ import { INFECTION_FIELD } from '../../data/pathogens/viral';
 import { UNIT_BEHAVIOUR } from '../../data/units/present';
 import { ATTACK_REACH_M, CIVILIAN_HP } from '../../data/zombies/viral-types';
 import { damageUnit, infectMember } from '../combat/unit-damage';
-import { TYPE_ATTACK_TICKS, TYPE_DAMAGE } from '../horde/zombie-traits';
+import { spit } from '../horde/specials';
+import { TYPE_ATTACK_TICKS, TYPE_DAMAGE, TYPE_RANGED } from '../horde/zombie-traits';
 import { GRID_INFECTION, GRID_LOSSES } from '../outcome/recorder';
 import { isHiding } from '../population/perception';
 import type { SimState } from '../state';
@@ -27,6 +28,10 @@ export function zombieAttacks(s: SimState): void {
       cooldown[i] = cd - 1;
       continue;
     }
+    const type0 = z.kind[i] as number;
+    // Stationary spore bodies do not bite; spitters attack from range when nothing is in reach.
+    if ((TYPE_DAMAGE[type0] as number) <= 0) continue;
+    if ((TYPE_RANGED[type0] as number) > 0 && spit(s, i, unitReach2)) continue;
     const ut = s.zt.unitTarget[i] as number;
     if (ut >= 0) {
       attackUnit(s, i, ut, unitReach2);
@@ -77,7 +82,8 @@ function attackUnit(s: SimState, i: number, u: number, reach2: number): void {
   const type = z.kind[i] as number;
   s.zt.cooldown[i] = (TYPE_ATTACK_TICKS[type] as number) - 1;
   s.noise.emit(p.posX[u] as number, p.posY[u] as number, NOISE.attackNoise, NOISE.attackRadiusM);
-  if (s.rng.nextFloat() < s.outbreak.infectChance(s.tick)) infectMember(s, u);
+  if (s.rng.nextFloat() < s.outbreak.infectChance(s.tick) && !s.research.protectsSoldier(s))
+    infectMember(s, u);
   damageUnit(s, u, TYPE_DAMAGE[type] as number, true);
 }
 
@@ -87,9 +93,14 @@ function attackUnit(s: SimState, i: number, u: number, reach2: number): void {
  */
 export function hitCivilian(s: SimState, j: number, damage: number, trapped = false): boolean {
   const c = s.civilians;
+  s.result.lastHarm = s.tick;
   if (!trapped) s.ct.panic[j] = 1;
   s.noise.emit(c.posX[j] as number, c.posY[j] as number, NOISE.attackNoise, NOISE.attackRadiusM);
-  if ((s.ct.turnTick[j] as number) < 0 && s.rng.nextFloat() < s.outbreak.infectChance(s.tick)) {
+  if (
+    (s.ct.turnTick[j] as number) < 0 &&
+    s.rng.nextFloat() < s.outbreak.infectChance(s.tick) &&
+    !vaccineProtects(s, j)
+  ) {
     infectCivilian(s, j);
     return true;
   }
@@ -100,10 +111,23 @@ export function hitCivilian(s: SimState, j: number, damage: number, trapped = fa
   return true;
 }
 
+/**
+ * Vaccinated civilians (GDD 6 Impfstoff): a fixed share of the population (by slot) is immune with the vaccine's
+ * efficacy. No draw before mass vaccination.
+ */
+export function vaccineProtects(s: SimState, j: number): boolean {
+  const share = s.research.vaccinatedShare;
+  if (share <= 0) return false;
+  // Slot-based membership (Knuth multiplicative hash), so the same people stay vaccinated.
+  if (Math.imul(j + 1, 0x9e3779b1) >>> 0 >= share * 0x100000000) return false;
+  return s.rng.nextFloat() < s.research.vaccineEfficacy(s);
+}
+
 /** Healthy civilian j is infected now: incubation from the pathogen, infection field mark. */
 export function infectCivilian(s: SimState, j: number): void {
   s.ct.turnTick[j] = s.tick + s.outbreak.incubationTicks(s.rng);
   s.counters.incubating++;
+  s.result.lastHarm = s.tick;
   s.markInfection(s.civilians.cell[j] as number, INFECTION_FIELD.bite);
   const st = s.stats;
   st.mark(GRID_INFECTION, s.civilians.posX[j] as number, s.civilians.posY[j] as number);
@@ -122,6 +146,7 @@ export function killCivilian(s: SimState, j: number, bitten = true): void {
   const c = s.civilians;
   const cell = c.cell[j] as number;
   const carrier = bitten || (s.ct.turnTick[j] as number) >= 0;
+  s.result.lastHarm = s.tick;
   s.corpses.add(
     c.posX[j] as number,
     c.posY[j] as number,

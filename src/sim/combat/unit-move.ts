@@ -2,7 +2,10 @@
 // losses, aggressive pursuit, retreat to the nearest rally point), morale break, path following with sliding.
 import type { Command } from '../../core/commands';
 import { TICK_RATE } from '../../core/loop';
+import { ENVIRONMENT } from '../../data/pathogens/families';
+import { REGIMENT_RULES } from '../../data/regiments';
 import { UNIT_BEHAVIOUR, UNIT_ENGINE } from '../../data/units/present';
+import { HZ_MYCELIUM } from '../infection/hazards';
 import { leaveBuilding } from '../orders/garrison';
 import { ZK_RALLY, ZONE_STRIDE } from '../population/zones';
 import type { SimState } from '../state';
@@ -15,6 +18,7 @@ import {
   ST_HOLD_UNTIL_LOSSES,
   ST_RETREAT,
   STANCES,
+  US_FREE,
   UT_RANGE,
   UT_SPEED,
 } from './units';
@@ -244,7 +248,14 @@ export function moveUnits(s: SimState, tick: number): void {
       } else stop(s, u);
       continue;
     }
-    const speed = UT_SPEED[t] as number;
+    let speed = UT_SPEED[t] as number;
+    // Seek & destroy hunters advance at the double (walkers flee after civilians at almost walking pace).
+    if (U.moving[u] === MV_PURSUIT && U.ostate[u] === US_FREE) speed *= REGIMENT_RULES.huntSpeedFactor;
+    // Mycelium carpet slows (GDD 8 type 9).
+    if (s.hazards.active) {
+      const m = s.hazards.at(HZ_MYCELIUM, x, y);
+      if (m > 0) speed *= 1 - (ENVIRONMENT.mycelium.slow * m) / 255;
+    }
     const step = Math.min(speed * DT, d);
     let vx = (dx / d) * speed;
     let vy = (dy / d) * speed;

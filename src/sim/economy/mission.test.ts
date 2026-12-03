@@ -149,7 +149,7 @@ describe('mission: warning signs', () => {
     expect(w.counters.budget).toBe(budget);
   });
 
-  it('investigating costs budget and time and extends the countdown; the station lockdown softens escalation', () => {
+  it('investigating costs money and time and extends the countdown; the station lockdown softens escalation', () => {
     const w = missionWorld();
     const m = w.s.mission;
     open(w, 1);
@@ -157,7 +157,7 @@ describe('mission: warning signs', () => {
     const at = m.outbreakAt;
     investigate(w, 2);
     expect(m.wState[1]).toBe(WS_INVESTIGATING);
-    expect(w.counters.budget).toBe(budget - WARNINGS.investigateCost.budget);
+    expect(w.counters.budget).toBe(budget - WARNINGS.investigateCost.money);
     run(w, WARNINGS.investigateS * TICK_RATE);
     expect(m.wState[1]).toBe(WS_INVESTIGATED);
     expect(m.outbreakAt).toBe(at + WARNINGS.investigateRewardS * TICK_RATE);

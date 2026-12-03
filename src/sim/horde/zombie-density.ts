@@ -5,8 +5,8 @@ import type { AgentPool } from './pool';
 export class ZombieDensity {
   readonly side: number;
   readonly count: Uint16Array;
-  private readonly sumX: Float32Array;
-  private readonly sumY: Float32Array;
+  readonly sumX: Float32Array;
+  readonly sumY: Float32Array;
   /** Result of the last query(): zombies in the window and their centroid. */
   found = 0;
   cx = 0;
