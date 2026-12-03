@@ -1,7 +1,6 @@
 // Victory and defeat (GDD 10 Vier Siegbedingungen, Niederlage; GDD 4 step 15). Checked every
-// VICTORY.evaluateEveryTicks in missions. Hold time (holdUntilS) is game time since mission start and needs a
-// running outbreak; the fast-victory bonus counts from mission start too. Until M8 civilians
-// sheltered in safe zones count as evacuated. Once decided, the outcome stays fixed while the sim keeps running.
+// VICTORY.evaluateEveryTicks in missions. Hold time (holdUntilS) is game time since the outbreak; the fast-victory
+// bonus counts from mission start. Until M8 civilians sheltered in safe zones count as evacuated. Once decided, the outcome stays fixed while the sim keeps running.
 import { TICK_RATE } from '../../core/loop';
 import { RINGS } from '../../core/types/map';
 import type { ScenarioDef } from '../../core/types/mission';
@@ -209,8 +208,10 @@ function objectives(s: SimState, tick: number): void {
       met = started && r.saved >= want && hqStands;
     } else if (k === VK_HOLD) {
       const held = hqStands && r.innerZombies < VICTORY.holdCoreMaxZombies;
-      p = r.holdTicks > 0 ? tick / r.holdTicks : 1;
-      met = started && tick >= r.holdTicks && held;
+      // Hold time counts from the outbreak, not from the farming phase.
+      const since = started ? tick - s.counters.outbreakTick : 0;
+      p = r.holdTicks > 0 ? since / r.holdTicks : started ? 1 : 0;
+      met = started && since >= r.holdTicks && held;
     } else {
       // Containment; nests and fruiting bodies arrive with M6.
       const below = started && r.infectedArea < VICTORY.containmentAreaShare;
@@ -252,6 +253,12 @@ export function evaluateOutcome(s: SimState, tick: number): void {
   if (tick % VICTORY.evaluateEveryTicks !== 0) return;
   refreshLive(s);
   objectives(s, tick);
+  // Total loss (no civilian, no soldier left) ends even an unlosable lesson as failed.
+  const alive = s.civilians.count - s.counters.incubating + s.eco.evacuated;
+  if (r.unlosable && s.outbreak.started && alive <= 0 && r.soldiers <= 0) {
+    endMission(s, false, DR_POPULATION, tick);
+    return;
+  }
   if (!r.unlosable) {
     if (r.timeLimitTicks >= 0 && tick >= r.timeLimitTicks) {
       endMission(s, false, DR_TIME, tick);
@@ -261,7 +268,6 @@ export function evaluateOutcome(s: SimState, tick: number): void {
       endMission(s, false, DR_HQ, tick);
       return;
     }
-    const alive = s.civilians.count - s.counters.incubating + s.eco.evacuated;
     if (s.outbreak.started && alive < DEFEAT.populationShare * r.populationStart) {
       endMission(s, false, DR_POPULATION, tick);
       return;

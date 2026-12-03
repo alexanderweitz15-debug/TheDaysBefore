@@ -1,4 +1,4 @@
-// Stranded victory (decision 2026-12-03, ZAR-style), active in every mission after the outbreak: when no zombie can
+// Stranded victory (decision 2026-12-03, ZAR-style), active in every mission after the outbreak: when at least one human lives and no zombie can
 // reach a human any more (at least one zombie left; terrain components; walls, gates and barricades count as breakable) and no human was
 // attacked, infected or killed for STRANDED.holdS, all zombies die and the mission is won.
 // Threats besides zombies: incubating civilians, corpses that will rise, infected soldiers, infected open manholes
@@ -62,17 +62,22 @@ function hit(label: Int32Array, mark: Uint8Array, cell: number): boolean {
   return l >= 0 && ((mark[l] as number) & HUMAN) !== 0;
 }
 
-/** True while some zombie (or pending zombie) shares a component with a human. Allocation-free. */
-export function humansReachable(s: SimState): boolean {
+const SCAN_NO_HUMANS = -1;
+const SCAN_CUT_OFF = 0;
+const SCAN_REACHABLE = 1;
+
+/** Reachability scan; SCAN_NO_HUMANS when nobody is left to reach (never a stranded victory). Allocation-free. */
+function scanReach(s: SimState): number {
   const { label, mark } = s.reach;
   mark.fill(0, 0, s.reach.count);
-  if (!markHumans(s)) return false;
+  if (!markHumans(s)) return SCAN_NO_HUMANS;
   const U = s.units;
   for (let u = 0; u < U.pool.highWater; u++)
-    if (U.pool.alive[u] && (U.infCount[u] as number) > 0) return true;
+    if (U.pool.alive[u] && (U.infCount[u] as number) > 0) return SCAN_REACHABLE;
   const c = s.civilians;
   for (let j = 0; j < c.highWater; j++)
-    if (c.alive[j] && (s.ct.turnTick[j] as number) >= 0 && hit(label, mark, c.cell[j] as number)) return true;
+    if (c.alive[j] && (s.ct.turnTick[j] as number) >= 0 && hit(label, mark, c.cell[j] as number))
+      return SCAN_REACHABLE;
   const d = s.corpses;
   for (let k = 0; k < d.pool.highWater; k++)
     if (
@@ -80,7 +85,7 @@ export function humansReachable(s: SimState): boolean {
       (d.riseTick[k] as number) >= 0 &&
       hit(label, mark, s.cellOf(d.pool.posX[k] as number, d.pool.posY[k] as number))
     )
-      return true;
+      return SCAN_REACHABLE;
   // Sewer: open manholes mark their component; a human component with one is reachable through the tunnels.
   const sw = s.sewer;
   const ms = s.map.sewer;
@@ -91,7 +96,7 @@ export function humansReachable(s: SimState): boolean {
     const l = label[s.cellOf(ms.x[m] as number, ms.y[m] as number)] as number;
     if (l < 0) continue;
     if ((mark[l] as number) & HUMAN) {
-      if (parasitic && sw.infected[m]) return true;
+      if (parasitic && sw.infected[m]) return SCAN_REACHABLE;
       humanHole = true;
     }
     mark[l] = (mark[l] as number) | HOLE;
@@ -102,10 +107,16 @@ export function humansReachable(s: SimState): boolean {
     const l = label[z.cell[i] as number] as number;
     if (l < 0) continue;
     const m = mark[l] as number;
-    if (m & HUMAN) return true;
-    if (humanHole && m & HOLE && (TYPE_FLAGS[z.kind[i] as number] as number) & TF_SEWER) return true;
+    if (m & HUMAN) return SCAN_REACHABLE;
+    if (humanHole && m & HOLE && (TYPE_FLAGS[z.kind[i] as number] as number) & TF_SEWER)
+      return SCAN_REACHABLE;
   }
-  return false;
+  return SCAN_CUT_OFF;
+}
+
+/** True while some zombie (or pending zombie) shares a component with a human. */
+export function humansReachable(s: SimState): boolean {
+  return scanReach(s) === SCAN_REACHABLE;
 }
 
 /** Every STRANDED.checkEveryTicks after the outbreak: refreshes strandedSince (-1 while a human is reachable). */
@@ -113,7 +124,8 @@ export function updateStranded(s: SimState, tick: number): void {
   const r = s.result;
   if (tick % STRANDED.checkEveryTicks !== 0) return;
   // Without any zombie left the horde is not stranded but gone (eradication objective).
-  if (!s.outbreak.started || s.zombies.count === 0 || humansReachable(s)) {
+  // Without any living human nothing is saved: no stranded state, the counter stays off.
+  if (!s.outbreak.started || s.zombies.count === 0 || scanReach(s) !== SCAN_CUT_OFF) {
     r.strandedSince = -1;
     return;
   }

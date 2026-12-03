@@ -3,6 +3,7 @@ import { TICK_RATE } from '../../core/loop';
 import { SCORE_LINE_KEYS } from '../../core/types/outcome';
 import { DEFEAT, SCORE_POINTS, VICTORY } from '../../data/scoring';
 import { pin, zombieAt } from '../combat/test-fixtures';
+import { removeUnit } from '../combat/unit-damage';
 import { missionWorld, run, send } from '../economy/test-fixtures';
 import { killZombie, ZT_WALKER } from '../horde/zombie-traits';
 import { removeCivilian } from '../infection/attack';
@@ -190,6 +191,41 @@ describe('outcome: defeat', () => {
     expect(u.mission().outcome).toBeNull();
     send(u, { playerId: 0, type: 'Surrender', payload: {} });
     expect(u.mission().outcome).toMatchObject({ result: 'defeat', reason: 'surrender', tick: u.s.tick });
+  });
+
+  it('unlosable lesson: total loss ends as defeat populationLost, other defeats stay suppressed', () => {
+    const w = missionWorld({ classicStart: true, unlosable: true, timeLimitS: 30 });
+    trigger(w);
+    run(w, 1);
+    const s = w.s;
+    run(w, 31 * TICK_RATE);
+    expect(w.mission().outcome).toBeNull();
+    for (let j = 0; j < s.civilians.highWater; j++) if (s.civilians.alive[j]) removeCivilian(s, j);
+    const p = s.units.pool;
+    for (let u = 0; u < p.highWater; u++) if (p.alive[u]) removeUnit(s, u);
+    s.civiliansDirty = true;
+    run(w, EVAL);
+    expect(w.mission().outcome).toMatchObject({ result: 'defeat', reason: 'populationLost' });
+  });
+
+  it('hold progress is 0 during the farming phase and counts from the outbreak', () => {
+    const w = missionWorld({
+      classicStart: true,
+      victory: { kinds: ['hold'], all: false },
+      holdUntilS: 60,
+    });
+    run(w, 70 * TICK_RATE);
+    expect(w.s.outbreak.started).toBe(false);
+    expect(w.mission().objectives[0]).toMatchObject({ kind: 'hold', progress: 0, met: false });
+    expect(w.mission().outcome).toBeNull();
+    trigger(w);
+    run(w, 1);
+    const t0 = w.s.counters.outbreakTick;
+    expect(t0).toBeGreaterThan(0);
+    run(w, 30 * TICK_RATE);
+    const prog = w.mission().objectives[0]?.progress ?? -1;
+    expect(prog).toBeGreaterThan(0.4);
+    expect(prog).toBeLessThan(0.6);
   });
 
   it('after the end the sim keeps running but the outcome and score stay fixed', () => {

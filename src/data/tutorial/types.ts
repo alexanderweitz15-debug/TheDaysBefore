@@ -14,17 +14,25 @@ export type Condition =
   /** Phase reached or passed. */
   | { kind: 'phase'; phase: 'farm' | 'outbreak' | 'defense' | 'ended' }
   | { kind: 'panel'; panel: 'economy' | 'population' | 'decrees' }
+  /** At least one regiment has reached this level. */
+  | { kind: 'regimentLevel'; min: number }
+  /** Conscript share raised above the value at step start. */
+  | { kind: 'conscriptsRaised' }
   | { kind: 'structureCount'; structure: string; min: number }
   | { kind: 'all'; of: readonly Condition[] };
 
 /** Where the hint points: a UI element by data-tutorial-id (trailing dash = prefix match) or a map area (fractions of the world size). */
-export type Marker = { ui: string } | { area: { x: number; y: number; r: number } } | { none: true };
+export type Marker =
+  | { ui: string; fallback?: string }
+  | { area: { x: number; y: number; r: number } }
+  | { none: true };
 
 /** Actions executed once when a step starts. */
 export type StartAction =
   | { kind: 'speed'; value: GameSpeed }
   | { kind: 'outbreak' }
   | { kind: 'spawn'; x: number; y: number; count: number; zombie: boolean }
+  | { kind: 'tab'; tab: 'regiments' | 'defense' | 'civil' }
   | { kind: 'focus'; x: number; y: number; zoom: number };
 
 export interface TutorialStep {
@@ -33,6 +41,8 @@ export interface TutorialStep {
   text: MessageKey;
   marker: Marker;
   done: Condition;
+  /** Extra ring on the map: where the zombies come from (patient zero site). */
+  mapMarker?: 'patientZero';
   start?: readonly StartAction[];
 }
 

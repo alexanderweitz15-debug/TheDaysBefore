@@ -1,13 +1,15 @@
 // Tutorial controller and hint overlay (GDD 15): one step at a time, advances when the task is done.
 import { signal } from '@preact/signals';
+import { requestMap } from '../../core/map-preview';
 import type { CommandSink, SimView } from '../../core/types/app';
+import { KEY_SITES } from '../../core/types/map';
 import { CHECK_MS, LESSONS, MARKER_PAD_PX } from '../../data/tutorial';
 import type { Condition, Lesson, StartAction } from '../../data/tutorial/types';
 import { cameraView, jumpCamera } from '../../render/view-state';
 import { onCommand } from '../command-tap';
 import { usePoll } from '../hud/use-poll';
 import { t } from '../i18n';
-import { activeLessonId, commandTab, loadingState, sidePanel } from '../ui-state';
+import { activeLessonId, activeScenario, commandTab, loadingState, sidePanel } from '../ui-state';
 import { markLessonDone } from './progress';
 
 const LOCAL_PLAYER = 0;
@@ -20,8 +22,16 @@ const skipped = signal(false);
 interface Baseline {
   cam: { cx: number; cy: number; zoom: number };
   commands: { type: string; payload: Record<string, unknown> }[];
+  conscripts: number;
 }
-let base: Baseline = { cam: { cx: 0, cy: 0, zoom: 1 }, commands: [] };
+let base: Baseline = { cam: { cx: 0, cy: 0, zoom: 1 }, commands: [], conscripts: 0 };
+/** Lesson the controller is tracking; module-level so re-installing the controller cannot reset the steps. */
+let current: string | null = null;
+
+function conscriptPct(sim: SimView): number {
+  const p = sim.mission?.population;
+  return p && p.total > 0 ? Math.round((p.conscripts / p.total) * 100) : 0;
+}
 
 function matches(c: Baseline['commands'][number], cond: Extract<Condition, { kind: 'command' }>): boolean {
   if (c.type !== cond.command) return false;
@@ -48,6 +58,12 @@ function check(cond: Condition, sim: SimView): boolean {
       const p = sim.mission?.phase;
       return p !== undefined && PHASE_ORDER.indexOf(p) >= PHASE_ORDER.indexOf(cond.phase);
     }
+    case 'regimentLevel':
+      return (sim.mission?.regiments ?? []).some((r) => r.level >= cond.min);
+    case 'conscriptsRaised':
+      return base.commands.some(
+        (c) => c.type === 'AssignWorkers' && Number(c.payload.conscripts) > base.conscripts,
+      );
     case 'panel':
       return sidePanel.value === cond.panel;
     case 'structureCount':
@@ -61,7 +77,8 @@ function runStart(actions: readonly StartAction[] | undefined, sim: SimView, com
   for (const a of actions ?? []) {
     const w = sim.curr?.widthM ?? 0;
     const h = sim.curr?.heightM ?? 0;
-    if (a.kind === 'speed')
+    if (a.kind === 'tab') commandTab.value = a.tab;
+    else if (a.kind === 'speed')
       commands.submit({ playerId: LOCAL_PLAYER, type: 'SetGameSpeed', payload: { speed: a.value } });
     else if (a.kind === 'outbreak')
       commands.submit({ playerId: LOCAL_PLAYER, type: 'TriggerOutbreak', payload: {} });
@@ -76,20 +93,24 @@ function runStart(actions: readonly StartAction[] | undefined, sim: SimView, com
 }
 
 function enter(i: number, lesson: Lesson, sim: SimView, commands: CommandSink): void {
-  base = { cam: { cx: cameraView.cx, cy: cameraView.cy, zoom: cameraView.zoom }, commands: [] };
+  base = {
+    cam: { cx: cameraView.cx, cy: cameraView.cy, zoom: cameraView.zoom },
+    commands: [],
+    conscripts: conscriptPct(sim),
+  };
   stepIndex.value = i;
   runStart(lesson.steps[i]?.start, sim, commands);
 }
 
 /** Drives the active lesson: advance on completion, mark the lesson done on victory. */
 export function installTutorial(sim: SimView, commands: CommandSink): () => void {
-  let current: string | null = null;
   const offCmd = onCommand((c) => {
     base.commands.push({ type: c.type, payload: c.payload as Record<string, unknown> });
   });
   const id = window.setInterval(() => {
     const lessonId = activeLessonId.peek();
-    if (lessonId !== current) {
+    // A (re)start of a mission goes through the loading screen: begin the lesson anew.
+    if (loadingState.peek() !== null || lessonId !== current) {
       current = lessonId;
       skipped.value = false;
       stepIndex.value = null;
@@ -118,7 +139,9 @@ function markerRect(marker: Lesson['steps'][number]['marker'], sim: SimView): DO
   if ('ui' in marker) {
     // A trailing dash marks an id prefix (ids with a running number).
     const sel = marker.ui.endsWith('-') ? '^=' : '=';
-    const el = document.querySelector(`[data-tutorial-id${sel}"${marker.ui}"]`);
+    const el =
+      document.querySelector(`[data-tutorial-id${sel}"${marker.ui}"]`) ??
+      (marker.fallback ? document.querySelector(`[data-tutorial-id="${marker.fallback}"]`) : null);
     return el ? el.getBoundingClientRect() : null;
   }
   if ('area' in marker) {
@@ -130,6 +153,56 @@ function markerRect(marker: Lesson['steps'][number]['marker'], sim: SimView): DO
     return new DOMRect(sx - r, sy - r, r * 2, r * 2);
   }
   return null;
+}
+
+/** Patient-zero site of the scenario in world fractions, cached per scenario. */
+const zombieSite = signal<{ key: string; x: number; y: number } | null>(null);
+function loadZombieSite(): void {
+  const sc = activeScenario.peek();
+  if (!sc) return;
+  const key = `${sc.seed}/${sc.patientZeroSite}`;
+  if (zombieSite.peek()?.key === key) return;
+  const idx = (KEY_SITES as readonly string[]).indexOf(sc.patientZeroSite);
+  requestMap(sc.seed, sc.size)
+    .then((m) => {
+      for (let b = 0; b < m.buildings.count; b++)
+        if (m.buildings.keySite[b] === idx) {
+          zombieSite.value = {
+            key,
+            x: ((m.buildings.x[b] as number) + (m.buildings.w[b] as number) / 2) / m.widthCells,
+            y: ((m.buildings.y[b] as number) + (m.buildings.h[b] as number) / 2) / m.heightCells,
+          };
+          return;
+        }
+    })
+    .catch(() => undefined);
+}
+
+/** Ring on the zombie origin, or an arrow at the screen edge pointing to it. */
+function ZombieMarker({ sim }: { sim: SimView }) {
+  loadZombieSite();
+  const site = zombieSite.value;
+  const sc = activeScenario.value;
+  if (!site || !sc || site.key !== `${sc.seed}/${sc.patientZeroSite}`) return null;
+  const w = sim.curr?.widthM ?? 0;
+  const h = sim.curr?.heightM ?? 0;
+  const sx = (site.x * w - cameraView.cx) * cameraView.zoom + cameraView.width / 2;
+  const sy = (site.y * h - cameraView.cy) * cameraView.zoom + cameraView.height / 2;
+  const inset = 90;
+  const inside = sx > inset && sx < cameraView.width - inset && sy > inset && sy < cameraView.height - inset;
+  const x = Math.max(inset, Math.min(cameraView.width - inset, sx));
+  const y = Math.max(inset, Math.min(cameraView.height - inset, sy));
+  const ang = Math.atan2(sy - cameraView.height / 2, sx - cameraView.width / 2);
+  return (
+    <div class="sz-tut-zombie" aria-hidden="true" style={{ left: `${x}px`, top: `${y}px` }}>
+      {inside ? (
+        <span class="sz-tut-zombie__ring" />
+      ) : (
+        <span style={{ transform: `rotate(${ang}rad)` }}>➤</span>
+      )}
+      <span class="sz-tut-zombie__label">{t('tutorial.zombieSide')}</span>
+    </div>
+  );
 }
 
 export function TutorialOverlay({ sim }: { sim: SimView }) {
@@ -154,6 +227,7 @@ export function TutorialOverlay({ sim }: { sim: SimView }) {
           }}
         />
       )}
+      {step?.mapMarker === 'patientZero' && <ZombieMarker sim={sim} />}
       <div class="sz-panel sz-tut" role="status" aria-live="polite" data-tutorial-id="tutorial-hint">
         <div class="sz-tut__head">
           <span class="sz-hud__label">

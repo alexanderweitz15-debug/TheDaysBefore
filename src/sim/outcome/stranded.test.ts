@@ -7,7 +7,7 @@ import { killZombie, spawnZombie, ZT_WALKER } from '../horde/zombie-traits';
 import { removeCivilian } from '../infection/attack';
 import { finishStructure } from '../structures/structure-system';
 import { type CityWorld, CityWorld as World } from '../world';
-import { humansReachable } from './stranded';
+import { humansReachable, strandedProgress, updateStranded } from './stranded';
 
 // On the SEED small map the corner [0, 100] x [0, 100] m is open ground (combat/test-fixtures OPEN).
 const BOX = { x0: 3, y0: 3, x1: 22, y1: 22 } as const; // cells, ring included
@@ -141,6 +141,25 @@ describe('stranded victory', () => {
     for (let i = 0; i < S.highWater; i++)
       if (S.alive[i] && (S.hp[i] as number) < (S.maxHp[i] as number)) damaged = true;
     expect(damaged).toBe(true);
+  });
+
+  it('without any living human there is no stranded state and no victory', () => {
+    const w = outbreakWorld();
+    const s = w.s;
+    hordeInBox(w, 10);
+    for (let j = 0; j < s.civilians.highWater; j++) if (s.civilians.alive[j]) removeCivilian(s, j);
+    const p = s.units.pool;
+    for (let u = 0; u < p.highWater; u++) if (p.alive[u]) removeUnit(s, u);
+    s.civiliansDirty = true;
+    s.result.lastHarm = -1;
+    s.result.strandedSince = 0;
+    updateStranded(s, STRANDED.checkEveryTicks * 100);
+    expect(s.result.strandedSince).toBe(-1);
+    expect(strandedProgress(s, STRANDED.checkEveryTicks * 100 + STRANDED.holdS * TICK_RATE * 10)).toBe(0);
+    // Non-unlosable: total loss is the population defeat, never a stranded victory.
+    run(w, (STRANDED.holdS + 5) * TICK_RATE);
+    expect(w.mission().outcome).toMatchObject({ result: 'defeat', reason: 'populationLost' });
+    expect(s.result.strandedSince).toBe(-1);
   });
 
   it('free mode never ends by stranding', () => {

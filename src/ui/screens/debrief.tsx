@@ -209,7 +209,7 @@ function LessonRetry() {
       <p>{t('tutorial.retry.text')}</p>
       <div class="sz-briefing__foot">
         <button type="button" class="sz-btn sz-btn--compact sz-btn--primary" onClick={restartMission}>
-          {t('debrief.restartSame')}
+          {t('debrief.retryLesson')}
         </button>
         <button type="button" class="sz-btn sz-btn--compact" onClick={toMainMenu}>
           {t('pause.mainMenu')}

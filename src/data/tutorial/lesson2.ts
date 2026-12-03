@@ -40,8 +40,8 @@ export const LESSON_2: Lesson = {
     {
       id: 'population',
       text: 'tutorial.l2.population',
-      marker: { ui: 'cmd-win-population' },
-      done: { kind: 'command', command: 'AssignWorkers' },
+      marker: { ui: 'pop-conscripts', fallback: 'cmd-win-population' },
+      done: { kind: 'conscriptsRaised' },
     },
     {
       id: 'morale',

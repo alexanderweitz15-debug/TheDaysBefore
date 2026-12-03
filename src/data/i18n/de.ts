@@ -557,9 +557,12 @@ export const de = {
   'tutorial.trainer': 'Ausbilder',
   'tutorial.skip': 'Tutorial überspringen',
   'tutorial.finished': 'Alles erledigt. Weiter so.',
+  'tutorial.zombieSide': 'Zombies kommen von hier',
+  'debrief.retryLesson': 'Lektion wiederholen',
   'tutorial.done': 'Erledigt',
-  'tutorial.retry.title': 'Lektion nicht verloren',
-  'tutorial.retry.text': 'Lektion 1 und 2 lassen sich nicht verlieren. Neuer Anlauf, gleiche Stadt.',
+  'tutorial.retry.title': 'Lektion gescheitert',
+  'tutorial.retry.text':
+    'Alle Menschen sind verloren, die Lektion zählt nicht als erledigt. Wiederhole sie in der gleichen Stadt.',
   'tutorial.l1.title': 'Lektion 1: Erste Linie',
   'tutorial.l1.goal': '200 Zivilisten in die Schutzzone bringen.',
   'tutorial.l1.camera':
@@ -570,13 +573,13 @@ export const de = {
   'tutorial.l1.seekDestroy':
     'Schalte in der Regimentsliste auf Suchen & Vernichten. Das Regiment verlässt das Gebäude und jagt, Halten bleibt drin.',
   'tutorial.l1.upgrade':
-    'Baue das Regiment in der Liste aus, bis Stufe 4. Mehr Trupps, mehr Kosten, keine Wunder.',
+    'Baue das Regiment in der Liste bis Stufe 4 aus. Mehr Trupps, mehr Kosten, das Startgeld reicht.',
   'tutorial.l1.wall':
-    'Wähle im Reiter Verteidigung die Mauer und setze mindestens vier Punkte um das Gebiet. Doppelklick schließt den Umriss, Pioniere bauen ihn.',
+    'Wähle im Reiter Verteidigung die Mauer und setze Punkte um das Gebiet, Doppelklick schließt. Die Vorschau zeigt die Kosten, je Meter 25 Geld und 4 Material; die Zombies kommen von der markierten Stelle.',
   'tutorial.l1.gate':
-    'Wähle Tor setzen und klicke auf die Mauer. Nur dort kommen Zivilisten durch, Zombies zählen sich nicht dazu.',
+    'Wähle Tor setzen und klicke auf die Mauer, am besten auf der Seite ohne Zombies (markiert). Nur dort kommen Zivilisten durch.',
   'tutorial.l1.safeZone':
-    'Wähle im Reiter Zivil die Schutzzone und ziehe sie auf der Seite der Mauer auf, von der keine Zombies kommen. Dort sammeln sich die Geretteten.',
+    'Wähle im Reiter Zivil die Schutzzone und ziehe sie hinter der Mauer auf, weg von der markierten Zombie-Seite. Sie fasst 0,5 Menschen je m²: für 200 Gerettete brauchst du mindestens 400 m², etwa 20 mal 20 m.',
   'tutorial.l1.pause':
     'Pausiere mit der Leertaste oder dem Pause-Knopf. Befehle geben geht auch in der Pause.',
   'tutorial.l1.speed': 'Stelle das Tempo auf 2x. Zeit ist knapp, Geduld auch.',
@@ -589,7 +592,7 @@ export const de = {
   'tutorial.l2.repurpose':
     'Klicke im Wirtschaftsfenster ein Stadtgebäude auf der Karte an und widme es um. Ein Lager gibt es nur bei Gebäuden im Hafenviertel.',
   'tutorial.l2.population':
-    'Öffne die Bevölkerung (Taste P) und gib Wehrpflichtige frei. Daraus wird Personal, die Moral zahlt dafür.',
+    'Öffne die Bevölkerung (Taste P) und erhöhe den Regler Wehrpflichtige. Daraus wird Personal, die Moral zahlt dafür.',
   'tutorial.l2.morale':
     'Schlechte Stimmung kostet Arbeitskraft. Öffne die Erlasse mit dem Symbol rechts neben der Bevölkerung.',
   'tutorial.l2.countdown':

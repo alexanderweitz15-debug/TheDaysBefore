@@ -553,9 +553,12 @@ export const en: Record<MessageKey, string> = {
   'tutorial.trainer': 'Instructor',
   'tutorial.skip': 'Skip tutorial',
   'tutorial.finished': 'All done. Carry on.',
+  'tutorial.zombieSide': 'Zombies come from here',
+  'debrief.retryLesson': 'Repeat lesson',
   'tutorial.done': 'Done',
-  'tutorial.retry.title': 'Lesson not lost',
-  'tutorial.retry.text': 'Lessons 1 and 2 cannot be lost. Try again, same city.',
+  'tutorial.retry.title': 'Lesson failed',
+  'tutorial.retry.text':
+    'Everyone is lost, so the lesson does not count as done. Repeat it in the same city.',
   'tutorial.l1.title': 'Lesson 1: First Line',
   'tutorial.l1.goal': 'Bring 200 civilians into the safe zone.',
   'tutorial.l1.camera':
@@ -566,13 +569,13 @@ export const en: Record<MessageKey, string> = {
   'tutorial.l1.seekDestroy':
     'Switch to Seek & Destroy in the regiment list. The regiment leaves the building and hunts, Hold stays inside.',
   'tutorial.l1.upgrade':
-    'Upgrade the regiment in the list, up to level 4. More squads, more cost, no miracles.',
+    'Upgrade the regiment in the list up to level 4. More squads, more cost, your starting money suffices.',
   'tutorial.l1.wall':
-    'In the Defense tab pick the wall and set at least four points around the area. Double-click closes the outline, engineers build it.',
+    'In the Defense tab pick the wall and set points around the area, double-click closes it. The preview shows the cost, 25 money and 4 material per meter; the zombies come from the marked spot.',
   'tutorial.l1.gate':
-    'Pick Place Gate and click the wall. Civilians pass only there, zombies do not count themselves in.',
+    'Pick Place Gate and click the wall, best on the side without zombies (marked). Civilians pass only there.',
   'tutorial.l1.safeZone':
-    'In the Civil tab pick the safe zone and drag it on the side of the wall that zombies do not come from. The rescued gather there.',
+    'In the Civil tab pick the safe zone and drag it behind the wall, away from the marked zombie side. It holds 0.5 people per m2: for 200 rescued you need at least 400 m2, about 20 by 20 m.',
   'tutorial.l1.pause': 'Pause with the space bar or the pause button. You can give orders while paused.',
   'tutorial.l1.speed': 'Set the speed to 2x. Time is short, and so is patience.',
   'tutorial.l1.outbreak': 'The outbreak begins. Hold the line.',
@@ -584,7 +587,7 @@ export const en: Record<MessageKey, string> = {
   'tutorial.l2.repurpose':
     'With the Economy window open, click a city building on the map and repurpose it. Only buildings in the harbor district offer a depot.',
   'tutorial.l2.population':
-    'Open the population (key P) and release conscripts. They become personnel, and morale pays for it.',
+    'Open the population (key P) and raise the Conscripts slider. They become personnel, and morale pays for it.',
   'tutorial.l2.morale': 'Bad mood costs labor. Open the Decrees with the icon right of Population.',
   'tutorial.l2.countdown':
     'Watch the countdown and set the speed to 2x. Warning signs announce the outbreak.',
