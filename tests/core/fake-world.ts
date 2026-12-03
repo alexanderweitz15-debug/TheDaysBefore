@@ -7,6 +7,7 @@ import { type CityMapData, NONE_U8 } from '../../src/core/types/map';
 import type { MissionView, ResourceView } from '../../src/core/types/mission';
 import type { GarrisonView, OrderView, ReserveView } from '../../src/core/types/orders';
 import type { DebriefData } from '../../src/core/types/outcome';
+import { DAMAGE_TYPES, type DamageTypeId, MUTATIONS, type MutationId } from '../../src/core/types/research';
 import type {
   DebugField,
   DebugFieldKind,
@@ -234,15 +235,12 @@ export function fakeMission(): MissionView {
     classicStart: false,
     outbreakPressure: 0,
     resources: {
-      budget: emptyResource(),
+      money: emptyResource(),
       material: emptyResource(),
-      fuel: emptyResource(),
-      ammo: emptyResource(),
-      medicine: emptyResource(),
-      food: emptyResource(),
-      power: emptyResource(),
-      research: emptyResource(),
+      personnel: emptyResource(),
     },
+    supply: { ammo: 1, fuel: 1, food: 1, power: 1, medicine: 1, research: 1 },
+    regiments: [],
     buildings: [],
     population: { total: 0, workers: 0, conscripts: 0, helpers: 0, free: 0 },
     morale: 70,
@@ -252,6 +250,24 @@ export function fakeMission(): MissionView {
     objectives: [],
     score: { lines: [], multiplier: 1, total: 0, medal: 'none' },
     outcome: null,
+    research: {
+      projects: [],
+      queue: [],
+      samples: {},
+      vaccineStage: 0,
+      vaccineEfficacy: 0,
+      vaccinatedShare: 0,
+    },
+    expeditions: [],
+    expeditionTargets: [],
+    sewer: { sealed: [], sealing: [], infested: [] },
+    mutation: {
+      active: [],
+      pressure: Object.fromEntries(MUTATIONS.map((m) => [m, 0])) as Record<MutationId, number>,
+      exposure: Object.fromEntries(DAMAGE_TYPES.map((d) => [d, 0])) as Record<DamageTypeId, number>,
+      maxActive: 0,
+    },
+    codex: { unlocked: [] },
   };
 }
 

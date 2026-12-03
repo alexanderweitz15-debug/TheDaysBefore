@@ -65,7 +65,7 @@ describe('surrender while paused (M5 B1)', () => {
     patientZeroSite: 'random',
     farmDurationS: 60,
     classicStart: false,
-    startResources: { budget: 100_000, material: 1000, ammo: 1500, food: 1500 },
+    startResources: { money: 100_000, material: 1000 },
     difficulty: 'normal',
     victory: { kinds: ['hold'], all: false },
   };

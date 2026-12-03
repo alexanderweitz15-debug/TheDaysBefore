@@ -1,6 +1,6 @@
 // M5 acceptance (GDD 10, 4, 17): replay hash, save/load bit identity, victory and defeat conditions.
 import { describe, expect, it } from 'vitest';
-import type { Command, SquadRequest, Stance } from '../src/core/commands';
+import type { Command, RegimentMode } from '../src/core/commands';
 import { hashHex } from '../src/core/hash';
 import { SimHost } from '../src/core/sim-host';
 import { DISTRICTS, TERRAIN } from '../src/core/types/map';
@@ -30,7 +30,7 @@ function scenario(over: Partial<ScenarioDef> = {}): ScenarioDef {
     patientZeroSite: 'random',
     farmDurationS: 60,
     classicStart: false,
-    startResources: { budget: 100_000, material: 1000, ammo: 1500, food: 1500 },
+    startResources: { money: 100_000, material: 2000, personnel: 400 },
     difficulty: 'normal',
     victory: { kinds: ['hold'], all: false },
     ...over,
@@ -222,39 +222,35 @@ function roadNear(world: SimWorld, x: number, y: number): { x: number; y: number
   return { x, y };
 }
 
-/** Zone around patient zero held by the ring defence. */
-const ZONE_HALF_M = 60;
-const ZONE_STANCE: Stance = 'hold';
+/** Ring regiments hold their posts. */
 
 const cmd = (tick: number, type: Command['type'], payload: unknown): Command =>
   ({ tick, playerId: 0, type, payload }) as Command;
 
 /**
- * Patient zero in the middle of the city, ringed by `squads` squads. PlaceUnit only buys into the reserve at the
- * HQ (M5b), so one HoldZone order over the centre sends them out. With `horde` extra zombies are dropped 10 m from
- * patient zero, inside the zone. Calibrated on seed 31337 small: see M5.md for the eradication reach limits.
+ * Patient zero in the middle of the city, ringed by `regiments` hold regiments (M5c) on a 16 m circle around the
+ * centre. With `horde` extra zombies are dropped 10 m from patient zero, inside the ring.
  */
-function ringDefence(world: SimWorld, squads: number, horde: number): Command[] {
+function ringDefence(
+  world: SimWorld,
+  regiments: number,
+  horde: number,
+  mode: RegimentMode = 'hold',
+): Command[] {
   const c = roadNear(world, world.widthM / 2, world.heightM / 2);
-  const types = ['infantry', 'mgTeam', 'sniperTeam', 'infantry'] as const;
+  const types = ['machineGuns', 'snipers', 'garrison', 'machineGuns'] as const;
   const out: Command[] = [];
-  const request: SquadRequest = {};
-  for (let i = 0; i < squads; i++) {
-    const type = types[i % 4] as (typeof types)[number];
-    out.push(cmd(5, 'PlaceUnit', { unitType: type, x: c.x, y: c.y }));
-    request[type] = (request[type] ?? 0) + 1;
-  }
-  if (squads > 0)
+  for (let i = 0; i < regiments; i++) {
+    const a = (i / regiments) * Math.PI * 2;
+    const post = roadNear(world, c.x + 16 * Math.cos(a), c.y + 16 * Math.sin(a));
     out.push(
-      cmd(6, 'HoldZone', {
-        x0: c.x - ZONE_HALF_M,
-        y0: c.y - ZONE_HALF_M,
-        x1: c.x + ZONE_HALF_M,
-        y1: c.y + ZONE_HALF_M,
-        squads: request,
-        stance: ZONE_STANCE,
+      cmd(5, 'PlaceRegiment', {
+        regimentType: types[i % types.length],
+        target: { x: post.x, y: post.y },
+        mode,
       }),
     );
+  }
   out.push(cmd(30, 'StartOutbreak', { x: c.x, y: c.y, family: 'viral' }));
   if (horde > 0) out.push(cmd(40, 'DebugSpawn', { x: c.x + 10, y: c.y, count: horde, kind: 'zombie' }));
   return out;
@@ -262,7 +258,7 @@ function ringDefence(world: SimWorld, squads: number, horde: number): Command[] 
 
 /** Victory recipes: a small scenario per condition and the commands that satisfy it. */
 const RECIPES: Record<
-  VictoryKind,
+  Exclude<VictoryKind, 'stranded'>,
   { over: Partial<ScenarioDef>; cmds: (w: SimWorld) => Command[]; maxTicks: number }
 > = {
   hold: { over: { holdUntilS: 120 }, cmds: () => [], maxTicks: 6000 },
@@ -278,9 +274,17 @@ const RECIPES: Record<
     },
     maxTicks: 6000,
   },
-  eradication: { over: { classicStart: true }, cmds: (w) => ringDefence(w, 16, 30), maxTicks: 3000 },
+  eradication: {
+    over: { classicStart: true },
+    cmds: (w) => ringDefence(w, 16, 30, 'seekDestroy'),
+    maxTicks: 8000,
+  },
   // A contained outbreak: infected area below 1 % for the hold time (VICTORY.containmentHoldS).
-  containment: { over: { classicStart: true }, cmds: (w) => ringDefence(w, 16, 0), maxTicks: 8000 },
+  containment: {
+    over: { classicStart: true },
+    cmds: (w) => ringDefence(w, 16, 0, 'seekDestroy'),
+    maxTicks: 8000,
+  },
 };
 
 function runUntilOutcome(host: SimHost, cmds: Command[], maxTicks: number): void {
@@ -289,7 +293,7 @@ function runUntilOutcome(host: SimHost, cmds: Command[], maxTicks: number): void
 }
 
 describe('M5 victory and defeat', { timeout: 120_000 }, () => {
-  for (const kind of Object.keys(RECIPES) as VictoryKind[]) {
+  for (const kind of Object.keys(RECIPES) as (keyof typeof RECIPES)[]) {
     it(`victory by ${kind}: objective reaches progress 1 and the outcome is a victory with that reason`, () => {
       const r = RECIPES[kind];
       const def = scenario({ ...r.over, victory: { kinds: [kind], all: false } });

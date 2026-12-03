@@ -1,5 +1,5 @@
 // M3 acceptance (GDD 17): the player can hold a street, walls take pressure damage, collateral damage is counted.
-// Thresholds calibrated against the sim at M3 close: defended 0 of 300 behind the line, control 239 to 302 (cap 300).
+// Thresholds calibrated against the sim at M3 close: defended 0 of 300 behind the line, control 239 to 302 (cap 300); re-checked at M5c (bait spawned with the horde): control 236 to 289.
 import { describe, expect, it } from 'vitest';
 import type { Command } from '../src/core/commands';
 import { SimHost } from '../src/core/sim-host';
@@ -84,11 +84,12 @@ interface HoldResult {
 
 function runHold(seed: number, defended: boolean, builtTicks?: number): HoldResult {
   const { host, st } = newHost(seed);
-  host.enqueue(spawn(at(st, BAIT_S, 0), BAIT_CIVILIANS, 'civilian'));
   let ticks = builtTicks ?? 0;
   if (defended) ticks = buildDefence(host, st);
   else run(host, ticks);
   const squadsPlaced = unitsOf(host);
+  // Zombies hunt the nearest human and civilians wander off, so the bait appears together with the horde in both arms.
+  host.enqueue(spawn(at(st, BAIT_S, 0), BAIT_CIVILIANS, 'civilian'));
   host.enqueue(spawn(at(st, FRONT_S, 0), HORDE, 'zombie'));
   run(host, HOLD_TICKS);
   return {

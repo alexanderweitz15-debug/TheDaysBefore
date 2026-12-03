@@ -27,7 +27,7 @@ function scenario(over: Partial<ScenarioDef> = {}): ScenarioDef {
     patientZeroSite: 'random',
     farmDurationS: 600,
     classicStart: false,
-    startResources: { budget: 100_000, material: 100, food: 1500 },
+    startResources: { money: 100_000, material: 100 },
     difficulty: 'normal',
     victory: { kinds: ['hold'], all: false },
     ...over,
@@ -85,7 +85,7 @@ describe('scenario -> world (headless restart path)', () => {
     expect(hashAfter(def, 400)).not.toBe(
       hashAfter(scenario({ farmDurationS: 120, classicStart: true, seed: SEED + 1 }), 400),
     );
-    expect(hashAfter(def, 400)).not.toBe(hashAfter({ ...def, startResources: { budget: 1 } }, 400));
+    expect(hashAfter(def, 400)).not.toBe(hashAfter({ ...def, startResources: { money: 1 } }, 400));
   });
 
   it('a restart (fresh world of the same scenario) matches the first run, also after play', () => {
@@ -146,7 +146,7 @@ describe('build costs after the outbreak', () => {
   }
 
   it('a structure costs the data price before and +25 % (rounded up) after the outbreak', () => {
-    const w = world({ classicStart: true, startResources: { budget: 100_000, material: 1000, food: 1500 } });
+    const w = world({ classicStart: true, startResources: { money: 100_000, material: 1000 } });
     const [a, b] = openSpots(w, 2) as [[number, number], [number, number]];
     const place = (p: [number, number]): number => {
       const before = w.counters.budget;
