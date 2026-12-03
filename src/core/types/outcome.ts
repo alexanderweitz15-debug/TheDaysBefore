@@ -1,6 +1,7 @@
 // Mission outcome, scoring and debrief (GDD 10). Debrief is sent once when the mission ends.
 
-export type VictoryKind = 'eradication' | 'evacuation' | 'hold' | 'containment';
+/** 'stranded' is always active (decision 2026-12-03): no zombie can reach a human and nobody was hunted or killed for a while. */
+export type VictoryKind = 'eradication' | 'evacuation' | 'hold' | 'containment' | 'stranded';
 export type DefeatReason = 'hqLost' | 'populationLost' | 'timeLimit' | 'surrender';
 
 export interface ObjectiveView {
@@ -36,6 +37,7 @@ export const MOMENT_KEYS = [
   'firstSoldierLost',
   'ammoOut',
   'hqLost',
+  'zombiesStranded',
   'victory',
   'defeat',
 ] as const;

@@ -1,7 +1,16 @@
 // Mission phases, economy and population as seen by UI (GDD 6). Structured-cloned once per second.
-import type { EconomyBuildingKind, PathogenFamily, ResourceId } from '../commands';
+import type { EconomyBuildingKind, PathogenFamily, ResourceId, SupplyId } from '../commands';
 import type { CitySize } from './map';
 import type { MissionOutcome, ObjectiveView, ScoreView } from './outcome';
+import type { RegimentView } from './regiments';
+import type {
+  CodexView,
+  ExpeditionTargetView,
+  ExpeditionView,
+  MutationView,
+  ResearchView,
+  SewerView,
+} from './research';
 
 export type MissionPhase = 'farm' | 'outbreak' | 'defense' | 'ended';
 
@@ -24,7 +33,7 @@ export interface EconomyBuildingView {
   workersNeeded: number;
   powered: boolean;
   /** Output per minute at current staffing (for the economy window). */
-  outputPerMin: Partial<Record<ResourceId, number>>;
+  outputPerMin: Partial<Record<ResourceId | SupplyId, number>>;
   /** Bottleneck reason for red marking, or null. */
   bottleneck: 'workers' | 'power' | 'input' | 'storage' | null;
 }
@@ -54,6 +63,9 @@ export interface MissionView {
   /** 0..1 outbreak pressure from ignored warning signs. */
   outbreakPressure: number;
   resources: Record<ResourceId, ResourceView>;
+  /** Automatic supplies: coverage 0..1 (1 = demand met). Only shown as warnings (decision 2026-12-03). */
+  supply: Record<SupplyId, number>;
+  regiments: RegimentView[];
   buildings: EconomyBuildingView[];
   population: {
     total: number;
@@ -71,6 +83,12 @@ export interface MissionView {
   /** Live score (GDD 10), final once outcome is set. */
   score: ScoreView;
   outcome: MissionOutcome | null;
+  research: ResearchView;
+  expeditions: ExpeditionView[];
+  expeditionTargets: ExpeditionTargetView[];
+  sewer: SewerView;
+  mutation: MutationView;
+  codex: CodexView;
 }
 
 /** Scenario file (GDD 6 Szenario-Parameter), validated with zod in src/data/scenarios. */

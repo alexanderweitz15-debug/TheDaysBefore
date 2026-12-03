@@ -44,7 +44,9 @@ export type UnitTypeId =
   | 'engineers'
   | 'riotPolice'
   | 'medics'
-  | 'militia';
+  | 'militia'
+  | 'incendiary'
+  | 'cbrn';
 export type Stance = 'hold' | 'holdUntilLosses' | 'aggressive' | 'retreat';
 export type FireMode = 'free' | 'onCommand';
 export type StructureKind =
@@ -55,7 +57,8 @@ export type StructureKind =
   | 'mines'
   | 'charge'
   | 'watchtower'
-  | 'depot';
+  | 'depot'
+  | 'fungicide';
 
 /** Buys and places a unit (cost from data, deducted from budget). */
 export type PlaceUnitCommand = CommandBase<'PlaceUnit', { unitType: UnitTypeId; x: number; y: number }>;
@@ -76,7 +79,10 @@ export type PlaceStructureCommand = CommandBase<
 export type DemolishStructureCommand = CommandBase<'DemolishStructure', { id: number }>;
 export type DetonateChargeCommand = CommandBase<'DetonateCharge', { id: number }>;
 
-export type ResourceId = 'budget' | 'material' | 'fuel' | 'ammo' | 'medicine' | 'food' | 'power' | 'research';
+/** The three player resources (decision 2026-12-03). */
+export type ResourceId = 'money' | 'material' | 'personnel';
+/** Internal supplies, produced and consumed automatically; shown only as coverage warnings. */
+export type SupplyId = 'ammo' | 'fuel' | 'food' | 'power' | 'medicine' | 'research';
 export type EconomyBuildingKind =
   | 'hq'
   | 'steelworks'
@@ -138,6 +144,59 @@ export type UpdateOrderCommand = CommandBase<
 /** Cancels an order; assigned squads return to the reserve. */
 export type CancelOrderCommand = CommandBase<'CancelOrder', { orderId: number }>;
 
+/** Starts or queues an in-mission research project (GDD 6 Forschung in der Mission); null clears the queue head. */
+export type SetResearchCommand = CommandBase<'SetResearch', { projectId: string; queue: boolean }>;
+/** Sends a regiment on an expedition (GDD 6 Expeditionen); it leaves the city map until it returns. */
+export type LaunchExpeditionCommand = CommandBase<
+  'LaunchExpedition',
+  { targetId: string; regimentId: number }
+>;
+/** Answers an event card of a running expedition. */
+export type ExpeditionChoiceCommand = CommandBase<
+  'ExpeditionChoice',
+  { expeditionId: number; choice: number }
+>;
+/** Seals a sewer manhole (GDD 8 konter parasitär); engineers needed, cost from data. */
+export type SealManholeCommand = CommandBase<'SealManhole', { manholeId: number }>;
+
+/** Regiment kinds the player can buy (decision 2026-12-03, ZAR-style). Each maps to squads of unit types (data). */
+export type RegimentTypeId =
+  | 'garrison'
+  | 'machineGuns'
+  | 'snipers'
+  | 'mortars'
+  | 'engineers'
+  | 'police'
+  | 'medics'
+  | 'flamers'
+  | 'cbrn';
+/** The only two orders a regiment knows. */
+export type RegimentMode = 'hold' | 'seekDestroy';
+export type RegimentTarget = { buildingId: number } | { x: number; y: number };
+/** Buys a level-1 regiment (money + material + personnel from data) and sends it to its post. */
+export type PlaceRegimentCommand = CommandBase<
+  'PlaceRegiment',
+  { regimentType: RegimentTypeId; target: RegimentTarget; mode: RegimentMode }
+>;
+export type SetRegimentModeCommand = CommandBase<
+  'SetRegimentMode',
+  { regimentId: number; mode: RegimentMode }
+>;
+/** Raises the regiment level by one (max 4), adding squads. */
+export type UpgradeRegimentCommand = CommandBase<'UpgradeRegiment', { regimentId: number }>;
+/** Dissolves a regiment; part of personnel returns to the pool. */
+export type DisbandRegimentCommand = CommandBase<'DisbandRegiment', { regimentId: number }>;
+
+/**
+ * Wall perimeter (decision 2026-12-03, ZAR-style): closed polygon of at least 4 points in meters, confirmed by
+ * double-click in the UI. The sim builds walls along every edge (only on walkable cells; buildings close gaps).
+ * Gates are not added automatically: the player places them with PlaceStructure 'gate' on the wall.
+ */
+export type PlaceWallPerimeterCommand = CommandBase<
+  'PlaceWallPerimeter',
+  { points: number[]; kind: 'wall' | 'barricade' }
+>;
+
 export type PathogenFamily = 'viral' | 'bacterial' | 'fungal' | 'parasitic' | 'chemical' | 'nanotech';
 
 export type Command =
@@ -166,7 +225,16 @@ export type Command =
   | HoldZoneCommand
   | OccupyBuildingCommand
   | UpdateOrderCommand
-  | CancelOrderCommand;
+  | CancelOrderCommand
+  | SetResearchCommand
+  | LaunchExpeditionCommand
+  | ExpeditionChoiceCommand
+  | SealManholeCommand
+  | PlaceRegimentCommand
+  | SetRegimentModeCommand
+  | UpgradeRegimentCommand
+  | DisbandRegimentCommand
+  | PlaceWallPerimeterCommand;
 export type CommandType = Command['type'];
 /** What UI and bots submit: the host assigns the tick. */
 export type CommandInput = Omit<Command, 'tick'>;

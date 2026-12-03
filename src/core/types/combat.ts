@@ -41,5 +41,6 @@ export interface StructureView {
  * param: shot = direction in radians; explosion, mineBlast = radius in meters; others = 0.
  * Projectile kind in the snapshot: 0 = bullet tracer, 1 = shell/grenade.
  */
-export const FX_TYPES = ['shot', 'impact', 'explosion', 'wallHit', 'mineBlast', 'death'] as const;
+/** Append only (snapshot contract). fire: param = radius in meters. */
+export const FX_TYPES = ['shot', 'impact', 'explosion', 'wallHit', 'mineBlast', 'death', 'fire'] as const;
 export type FxType = (typeof FX_TYPES)[number];

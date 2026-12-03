@@ -9,7 +9,16 @@ import type { DebriefData } from './outcome';
 import type { AgentSection } from './snapshot';
 import type { ZoneView } from './zones';
 
-export type DebugFieldKind = 'flow' | 'density' | 'infection' | 'noise' | 'safety';
+/** Requested fields per snapshot. spores/contamination/gas are gameplay overlays (GDD 14 Overlays), 0..255 per cell. */
+export type DebugFieldKind =
+  | 'flow'
+  | 'density'
+  | 'infection'
+  | 'noise'
+  | 'safety'
+  | 'spores'
+  | 'contamination'
+  | 'gas';
 
 /** Debug overlay grid. flow: direction 0..7 (E, NE, N, NW, W, SW, S, SE), 255 = none. density: agents per cell. */
 export interface DebugField {
@@ -84,7 +93,7 @@ export interface SimCounters {
   /** Civilians killed by own weapons (GDD 9/10 collateral, -30 score each). */
   collateralKills: number;
   soldiersLost: number;
-  /** Spendable budget (economy arrives in M4; M3 uses a start budget from data). */
+  /** Spendable money. In missions it mirrors MissionView.resources.money; UI should read the mission view there. */
   budget: number;
 }
 

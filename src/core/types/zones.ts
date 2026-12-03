@@ -27,5 +27,26 @@ export const CIVILIAN_STATES = [
 export type CivilianState = (typeof CIVILIAN_STATES)[number];
 
 /** Zombie type codes written into the zombie `kind` byte (GDD 8, viral types first). */
-export const ZOMBIE_TYPES = ['walker', 'sprinter', 'screamer', 'colossus', 'patientZero'] as const;
+/** Order is a save/snapshot contract: append only. Types 5–15 and 18 (animals) arrive in M6, 16–17 in M10. */
+export const ZOMBIE_TYPES = [
+  'walker',
+  'sprinter',
+  'screamer',
+  'colossus',
+  'patientZero',
+  'bloater',
+  'acidSpitter',
+  'plagueHost',
+  'sporeCarrier',
+  'myceliumGrower',
+  'fruitingBody',
+  'host',
+  'larvaSwarm',
+  'puppeteer',
+  'gasWraith',
+  'armorSkin',
+  'rat',
+  'dog',
+  'crow',
+] as const;
 export type ZombieType = (typeof ZOMBIE_TYPES)[number];
