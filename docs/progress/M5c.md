@@ -20,7 +20,7 @@ Anlass: Vorgaben des Menschen 2026-12-03 (DECISIONS): kein RTS, Regimenter mit H
 - pnpm check: sauber (6 alte CSS-Spezifitäts-Warnungen).
 - pnpm test: 49 Dateien, 447 Tests grün, 1 todo (Hunger-Moral, Neukalibrierung).
 - vite build: ok.
-- Bench: medium 9,4 ms avg / 13,1 p95, outbreak 10,3 / 14,4, combat 10,6 / 15,3 (Ziel 20 ms p95). gen-medium 216 ms (+18 % ggü. Referenz) gemessen unter Last paralleler Agenten; Nachmessung ohne Last offen.
+- Bench: medium 9,4 ms avg / 13,1 p95, outbreak 10,3 / 14,4, combat 10,6 / 15,3 (Ziel 20 ms p95). gen-medium unter Last 216 ms (+18 %), ohne Last nachgemessen 152 ms (unter Referenz 182 ms): Rauschen.
 
 ## Browser-Befunde (behoben)
 - Mauerring baute bei Materialmangel stillschweigend halb und verbrauchte alles Material; Vorschau prüfte nur Geld. Jetzt alles oder nichts in der Sim, Vorschau zeigt Material und fehlenden Rohstoff, Doppelklick sendet bei Mangel nichts.

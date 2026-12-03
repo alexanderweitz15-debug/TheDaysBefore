@@ -251,3 +251,6 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-03 20:22 | M5c | gameplay-ui | FERTIG | Ring-Vorschau mit Material + Sperre bei Mangel (perimeterQuote), Gebäude-Treffer inkl. Dach (roofShift) | src/render/ src/ui/ src/data/i18n/ | check sauber, fast 407 grün; Vorschau tastet ab, Sim zählt Zellen (geringe Abweichung, Sim maßgeblich)
 2026-12-03 20:22 | M5c | sim-engine | FERTIG | PlaceWallPerimeter alles-oder-nichts per Probelauf, Test 240-m-Ring | src/sim/structures/ | check sauber, fast 407 grün, Determinismus grün
 2026-12-03 20:26 | M5c | hauptagent | ABNAHME | M5c auf main: check/447 Tests/Build grün, Browser ok, Bericht docs/progress/M5c.md | - | 6365d2f..f43495b
+2026-12-03 20:28 | M5 | qa-review | AUFTRAG | Abnahme-Durchlauf 2 gegen M5c-Stand (Tutorial, Mission, Auswertung, Pause, Speichern/Laden) (Sonnet) | docs/progress/M5.md | -
+2026-12-03 20:28 | M6 | hauptagent | ENTSCHEIDUNG | Konter-Ziele: viral MG, bakteriell ABC, Pilz Flammen, parasitär Scharfschützen, chemisch Mörser | docs/DECISIONS.md | -
+2026-12-03 20:28 | M6 | sim-engine | AUFTRAG | Konter-Balance mit Headless-Vergleich je Familie, Mutation reproduzierbar (frischer Agent) | src/sim/ src/data/ bench/ | -

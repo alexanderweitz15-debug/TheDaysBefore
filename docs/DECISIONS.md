@@ -26,3 +26,12 @@ Format: Datum | Annahme | verworfene Alternative | Grund
 - 2026-12-03 | Bis zu 3 zusätzliche Agenten (Sonnet) für einfache Aufgaben (Texte, Tests anpassen, Aufräumen); Dateibesitz wie die Rolle, deren Bereich sie bearbeiten. | Nur 3 Agenten (GDD 1a) | Wunsch des Menschen.
 - 2026-12-03 | Vorgabe des Menschen: Mauern werden als geschlossener Umriss gesetzt (mind. 4 Punkte, Doppelklick bestätigt), die Sim baut alle Kanten; Tore setzt der Spieler selbst auf die Mauer (ersetzt dort ein Stück Mauer). Neuer Befehl PlaceWallPerimeter. | Einzelne Mauerlinien ziehen | Wie bei Zombies Aren't Real, weniger Bauarbeit.
 - 2026-12-03 | Vorgabe des Menschen: Zombies pathen immer aktiv zum nächsten erreichbaren Menschen (Zivilisten, Soldaten, Garnisonen) statt zu wandern; Mauern/Tore zählen als durchbrechbar (Druck). Neue, immer aktive Siegbedingung 'stranded': kein Zombie erreicht mehr einen Menschen (Wasser, Gebäude, gesprengte Brücken) und 30 s lang niemand gejagt/getötet -> alle Zombies sterben, Sieg. | Zombies wandern ohne Ziel; Sieg nur über Szenario-Bedingungen | Wie bei Zombies Aren't Real; Mauern als durchbrechbar, damit Einmauern allein nicht gewinnt.
+
+## 2026-12-03 Konter-Ziele je Familie (M6-Abnahme)
+GDD 8 nennt Feuer bei drei Familien. Damit "jede Familie hat einen anderen besten Konter" messbar ist, gilt als Ziel des Headless-Vergleichs (gleiches Budget, gleiche Horde, Regiment-Mischungen):
+- Viral: MG-Trupps (Masse an Feuerkraft)
+- Bakteriell: ABC-Abwehr (Dekontamination)
+- Pilz: Flammenwerfer (Feuer)
+- Parasitär: Scharfschützen (Distanz, Kontakt ist zu gefährlich)
+- Chemisch: Mörser (Sprengstoff)
+Feuer bleibt bei bakteriell/parasitär wirksam, nur nicht bestes Mittel. Nanotech folgt in M13.
