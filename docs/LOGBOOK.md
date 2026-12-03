@@ -250,3 +250,4 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-03 20:19 | M5c | gameplay-ui | AUFTRAG | Ring-Vorschau mit Material, Doppelklick blockiert bei Mangel; Gebäude-Treffer inkl. gezeichnetem Dach | src/ui/ src/render/ | -
 2026-12-03 20:22 | M5c | gameplay-ui | FERTIG | Ring-Vorschau mit Material + Sperre bei Mangel (perimeterQuote), Gebäude-Treffer inkl. Dach (roofShift) | src/render/ src/ui/ src/data/i18n/ | check sauber, fast 407 grün; Vorschau tastet ab, Sim zählt Zellen (geringe Abweichung, Sim maßgeblich)
 2026-12-03 20:22 | M5c | sim-engine | FERTIG | PlaceWallPerimeter alles-oder-nichts per Probelauf, Test 240-m-Ring | src/sim/structures/ | check sauber, fast 407 grün, Determinismus grün
+2026-12-03 20:26 | M5c | hauptagent | ABNAHME | M5c auf main: check/447 Tests/Build grün, Browser ok, Bericht docs/progress/M5c.md | - | 6365d2f..f43495b
