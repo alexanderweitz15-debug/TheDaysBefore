@@ -198,3 +198,55 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-11-27 13:40 | M5 | sim-engine | FIX | perMin ohne Einmalkäufe (Fluss-Zähler), Test | src/sim/economy/ | fast 326 grün, Freimodus bitgleich
 2026-11-27 13:40 | M5 | hauptagent | FIX | Integrationsschritt laut UI-Übergabe: SHOW_BUDGET_TREND wieder true | src/data/hud-economy.ts | -
 2026-11-27 14:08 | M5 | hauptagent | STOPP | Session beendet auf Wunsch des Menschen. M5 inhaltlich fertig, Abnahme-Durchlauf 2 offen. Nächster Schritt: Durchlauf 2 wiederholen, dann M5 abnehmen, dann M6 | docs/progress/M5.md | 366 Tests grün
+2026-12-02 11:42 | M5 | hauptagent | START | Neue Arbeitsphase: Abnahme-Durchlauf 2 für M5, danach M6 | docs/progress/M5.md | -
+2026-12-02 11:45 | M6 | hauptagent | PLAN | Plan M6, Schnittstellen (Typen, Befehle, research.ts) und Daten (Familien, Typen 5-15/18, Mutationen, Einheiten incendiary/cbrn) | docs/plans/M6.md src/core/ src/data/ | -
+2026-12-02 11:45 | M5 | qa-review | AUFTRAG | Abnahme-Durchlauf 2 gegen eingefrorenen main-Build (Port 8097) | docs/progress/M5.md | -
+2026-12-02 11:45 | M6 | sim-engine | AUFTRAG | A1 Familien und Typen, A2 Mutation, A3 Forschung/Expeditionen/Kodex | src/sim/ src/data/ | -
+2026-12-02 11:45 | M6 | gameplay-ui | AUFTRAG | B1 Darstellung Typen/Familien/Overlays/Kanaldeckel, B2 Fenster Forschung/Expeditionen/Mutation/Kodex, Szenarien je Familie | src/ui/ src/render/ src/data/ | -
+2026-12-02 12:01 | M6 | gameplay-ui | FERTIG | B1 Typ-Formen/Familienfarben/Kanaldeckel, B2 Forschung/Expeditionen/Mutationspanel/Kodex (52 Einträge), 4 Szenarien | src/ui/ src/render/ src/data/ | Biome grün, Sim fehlt noch
+2026-12-02 12:01 | M6 | hauptagent | ENTSCHEIDUNG | Overlay-Felder spores/contamination/gas, MissionView.sewer und expeditionTargets, ResearchProjectView mit branch/cost/durationS/requires/needsSample | src/core/types/ | -
+2026-12-02 12:27 | M6 | sim-engine | FERTIG | A1 Familien/Typen/Umweltwege/Kanalisation, A2 Mutation, A3 Forschung/Proben/Impfstoff/Expeditionen/Kodex | src/sim/ src/data/ | 411/412 grün (m5 eradication wegen Tieren), Bench im Ziel; Balance: Brand gegen fast alles bester Konter
+2026-12-02 12:27 | M6 | hauptagent | ENTSCHEIDUNG | Tiere auch viral (GDD 8 Typ 18); Core: fungicide, FX fire, infested | src/core/ | -
+2026-12-02 12:27 | M6 | sim-engine | AGENT-NEU | Kontext 322.000 Tokens; Nachtrag M6 in Übergabe | docs/handover/sim-engine.md | -
+2026-12-02 12:27 | M6 | sim-engine | AUFTRAG | A4 fungicide/FX fire/infested, Konter-Balance mit headless Vergleich (frischer Agent) | src/sim/ src/data/ | -
+2026-12-03 15:07 | M5c | hauptagent | START | Neue Vorgaben des Menschen: ZAR-Steuerung (nur Halten / Suchen & Vernichten), 3 Ressourcen, Regimenter autonom, Rückeroberungs-Modus; zusätzlich 3 Sonnet-Agenten für einfache Aufgaben | - | -
+2026-12-03 15:07 | M5c | hauptagent | ENTSCHEIDUNG | Regimenter mit Halten/Suchen & Vernichten, 3 Ressourcen, Rückeroberungs-Modus in M8, Zusatzagenten | docs/DECISIONS.md docs/PROPOSALS.md | -
+2026-12-03 15:08 | M5c | hauptagent | PLAN | Plan M5c, Schnittstellen (3 Ressourcen, Versorgung, Regimenter) und Daten regiments.ts | docs/plans/M5c.md src/core/ src/data/regiments.ts | -
+2026-12-03 15:08 | M5c | sim-engine | AUFTRAG | A 3 Ressourcen + Versorgung, Regimenter Halten/S&D/Ausbau/Auflösen, offene M6-Kernpunkte | src/sim/ src/data/ | -
+2026-12-03 15:08 | M5c | gameplay-ui | AUFTRAG | B Ressourcenleiste 3, Regiment-Kauf/Platzieren/Liste, Aufträge-UI entfernen (Sonnet) | src/ui/ src/render/ | -
+2026-12-03 15:08 | M5c | helfer-inhalte | AUFTRAG | Szenarien 3 Ressourcen, Tutorial L1/L2 auf Regimenter, Kodex (Sonnet) | src/data/scenarios/ src/data/tutorial/ Kodex | -
+2026-12-03 15:08 | M5c | helfer-tests | AUFTRAG | Tests und fake-world auf neue Typen (Sonnet) | tests/ | -
+2026-12-03 15:10 | M5c | helfer-inhalte | FERTIG | Szenarien auf 3 Ressourcen, Tutorial L1/L2 auf Regimenter, Kodex regiments/regimentOrders/resources/supply | src/data/scenarios/ src/data/tutorial/ src/data/codex.ts | Biome sauber
+2026-12-03 15:13 | M7 | hauptagent | PLAN | M7 vorbereitet: environment.ts, weather.ts, radio/messages.ts | docs/plans/M7.md src/core/types/environment.ts src/data/weather.ts src/data/radio/ | -
+2026-12-03 15:13 | M8 | hauptagent | PLAN | M8 vorbereitet inkl. Rückeroberungs-Modus: sectors.ts, evacuation.ts | docs/plans/M8.md src/core/types/sectors.ts src/data/evacuation.ts | -
+2026-12-03 15:13 | M5c | hauptagent | ENTSCHEIDUNG | Mauer-Umriss mit >= 4 Punkten + Doppelklick, Tore manuell auf Mauer; Befehl PlaceWallPerimeter | src/core/commands.ts docs/DECISIONS.md | -
+2026-12-03 15:13 | M5c | helfer-tests | FERTIG | fake-world und Tests auf 3 Ressourcen/neue Views; 2 it.todo (Hunger-Moral, Ausrottungs-Sieg) zur Neukalibrierung | tests/ | tsc/biome für tests sauber
+2026-12-03 15:14 | M5c | helfer-inhalte | FIX | Tutorial L1 Mauer-Umriss/Tor-Schritte, Kodex walls | src/data/tutorial/lesson1.ts src/data/codex.ts | Biome/tsc sauber
+2026-12-03 15:15 | M5c | hauptagent | ENTSCHEIDUNG | Zombies jagen immer; Siegbedingung stranded (30 s unerreichbar) immer aktiv | src/core/types/outcome.ts src/data/scoring.ts docs/DECISIONS.md | -
+2026-12-03 15:18 | M5c | gameplay-ui | FERTIG | B Ressourcenleiste 3 + Versorgung, Regimentskarten/-dialog/-liste, Karte, Mauer-Umriss und Tor-Werkzeug, Aufträge-UI entfernt | src/ui/ src/render/ src/data/ | tsc/Biome grün, im Harness geprüft
+2026-12-03 15:18 | M5c | hauptagent | ENTSCHEIDUNG | Expeditionen schicken ein Regiment (LaunchExpedition regimentId); post.buildingId < 0 = freie Stelle; Ausbau-Kosten cost[L]; counters.budget nur Freimodus | src/core/ | -
+2026-12-03 15:18 | M5c | gameplay-ui | FERTIG | B Ressourcenleiste 3 + Versorgung, Regimentskarten/-dialog/-liste, Karte, Mauer-Umriss und Tor-Werkzeug, Aufträge-UI entfernt | src/ui/ src/render/ src/data/ | tsc/Biome grün, im Harness geprüft
+2026-12-03 15:18 | M5c | hauptagent | ENTSCHEIDUNG | Expeditionen schicken ein Regiment (LaunchExpedition regimentId); post.buildingId < 0 = freie Stelle; Ausbau-Kosten cost[L]; counters.budget nur Freimodus | src/core/ | -
+2026-12-03 15:18 | M5c | helfer-ui | AUFTRAG | Expeditionsfenster wählt Regiment statt Reserve-Trupps (Sonnet) | src/ui/ | -
+2026-12-03 15:19 | M5c | helfer-ui | FERTIG | Expeditionsfenster mit Regimentswahl | src/ui/windows/expedition-window.tsx src/ui/ui-state.ts | Biome/tsc sauber; research.test.ts (sim) nutzt noch squads
+2026-12-03 15:30 | M5c | sim-engine | FERTIG | A 3 Ressourcen + Versorgung, Personalzufluss, Regimenter Halten/S&D/Ausbau/Auflösen, Mauerring, Tor in Mauer, Expedition per Regiment, FX fire, infested | src/sim/ src/data/ | sim 221/235 (14 alte Wirtschaftstests rot), Bench im Ziel bis auf +10,2 % Rauschen
+2026-12-03 15:30 | M5c | hauptagent | FIX | StructureKind fungicide nachgetragen (frühere Änderung hatte nicht gegriffen), outputPerMin um SupplyId erweitert | src/core/ | -
+2026-12-03 15:30 | M5c | sim-engine | AGENT-NEU | Kontext 257.000 Tokens, Übergabe M5c-A gesichert | docs/handover/sim-engine.md | -
+2026-12-03 15:31 | M5c | sim-engine | AUFTRAG | A2 Zombies jagen immer, Sieg stranded, fungicide, 14 Wirtschaftstests, Bench (frischer Agent) | src/sim/ src/data/ | -
+2026-12-03 15:31 | M5c | helfer-tests | AUFTRAG | m5-/m5b-Tests auf M5c, neue m5c-regiments-Abnahmetests (Sonnet) | tests/ | -
+2026-12-03 15:31 | M5c | helfer-ui | AUFTRAG | warning-markers money, fungicide-Darstellung/Baukarte, harness, Geld aus mission.resources (Sonnet) | src/ui/ src/render/ src/data/ | -
+2026-12-03 15:31 | M5c | helfer-ui | FERTIG | Geld aus mission.resources, Fungizid-Anlage Darstellung/Baukarte/i18n, harness; liest STRUCTURE_RULES.fungicide.radiusM defensiv | src/ui/ src/render/ src/data/render-combat.ts | tsc/Biome sauber
+2026-12-03 15:39 | M5c | helfer-tests | FERTIG | tests/m5c-regiments.test.ts (10), m5-acceptance auf Regimenter; Befund: S&D-Jagd räumt die Stadt nicht (Rest-Zombies, Ausbruch wächst) | tests/ | tests 187 grün, 2 todo
+2026-12-03 20:01 | M5c | hauptagent | FEHLER | 5-Stunden-Limit (Reset 20:00 UTC); sim-engine A2 mitten in den Wirtschaftstests gestoppt | - | Arbeit im Arbeitsbaum, ungeprüft
+2026-12-03 20:01 | M5c | hauptagent | STOPP | Wartet auf Limit-Reset. Nächster Schritt: sim-engine A2 fortsetzen (Jagd, stranded, fungicide, S&D räumt nicht, Wirtschaftstests), dann M5c-Abnahme und Merge | docs/plans/M5c.md | -
+2026-12-03 20:02 | M5c | hauptagent | START | Limit zurückgesetzt, sim-engine A2 fortgesetzt | - | -
+2026-12-03 20:05 | M5c | sim-engine | FERTIG | A2 Jagen immer, Sieg stranded, Fungizid, S&D räumt Stadt, Wirtschaftstests | src/sim/ src/data/ | check sauber, Bench ~9 ms; m3-Kontrollarm 105 statt 150 Durchbruch, m5 Typfehler
+2026-12-03 20:05 | M5c | hauptagent | ENTSCHEIDUNG | m3-Kontrollarm: Schwelle bleibt, Szenario mit Ködern hinter der Linie als nächste Menschen | tests/m3-acceptance.test.ts | -
+2026-12-03 20:06 | - | hook | KOMPAKT | Kontext kompaktiert, Wiederherstellung nötig | - | -
+2026-12-03 20:06 | M5c | hauptagent | KOMPAKT | Wiederhergestellt aus Logbuch + Plan M5c; wartet auf qa-Helfer (m3/m5-Abnahmetests) | docs/plans/M5c.md | -
+2026-12-03 20:11 | M5c | helfer-tests | FERTIG | m3-Kontrollarm: Köder im Horde-Tick gespawnt, Schwellen unverändert (289/236 ≥ 150); m5-Typ war schon korrekt | tests/m3-acceptance.test.ts | 446 Tests grün
+2026-12-03 20:19 | M5c | hauptagent | TEST | Browser: Regiment platzieren/S&D, Mauerring, Tor ok; Befunde: Ring baut bei Materialmangel stillschweigend halb, Vorschau ignoriert Material, Gebäude-Trefferfläche nur Grundriss | scratchpad m5c.cjs | 2 Fehler
+2026-12-03 20:19 | M5c | sim-engine | AUFTRAG | PlaceWallPerimeter alles-oder-nichts (Geld+Material für freie Länge), Test | src/sim/structures/ | -
+2026-12-03 20:19 | M5c | gameplay-ui | AUFTRAG | Ring-Vorschau mit Material, Doppelklick blockiert bei Mangel; Gebäude-Treffer inkl. gezeichnetem Dach | src/ui/ src/render/ | -
+2026-12-03 20:22 | M5c | gameplay-ui | FERTIG | Ring-Vorschau mit Material + Sperre bei Mangel (perimeterQuote), Gebäude-Treffer inkl. Dach (roofShift) | src/render/ src/ui/ src/data/i18n/ | check sauber, fast 407 grün; Vorschau tastet ab, Sim zählt Zellen (geringe Abweichung, Sim maßgeblich)
+2026-12-03 20:22 | M5c | sim-engine | FERTIG | PlaceWallPerimeter alles-oder-nichts per Probelauf, Test 240-m-Ring | src/sim/structures/ | check sauber, fast 407 grün, Determinismus grün

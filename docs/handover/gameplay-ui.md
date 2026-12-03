@@ -64,3 +64,28 @@
 - order-tool.armOrder: Standardstärke ORDER_DEFAULT_SHARE (0,5, aufgerundet) je Typ in der Reserve; OrderList rückt bei offenem Seitenfenster nach rechts (.sz-orders--shifted).
 - Linien-Bauwerke: Senden bei mindestens einem freien Sample, Vorschau-Kosten nur freie Teilstücke; i18n tool.build.lineBlocked, linePartial, lineShort, hud.paused.
 - Offen: Budget-Trend (SHOW_BUDGET_TREND=false, braucht Einkommen ohne Einmalkäufe von der Sim), Hinweisfeld verdeckt Kartenmitte.
+
+## Nachtrag M6 B1/B2
+- Render: data/render.ts ZOMBIE_LOOK für alle 19 Typen (Form, Größe, Familie; Tiere nehmen die Missionsfamilie aus activeScenario), shapes.ts neue Formen + Leichen-Muster je Familie (Muster-Modus), AgentSet.setTint, DensitySprite.setColor, layers/manholes.ts (Kanaldeckel, Tunnel bei aktivem Werkzeug), ui/tools/manhole-tool.ts (sealManhole, Zustand nur lokal in manholeState.requested). Großtypen haben höheres Pixel-Limit.
+- UI: hud/mutations.tsx (Druckbalken nur mit Forschung PRESSURE_BAR_RESEARCH in data/hud.ts), windows/research-window.tsx, expedition-window.tsx (+ ExpeditionCards, nicht blockierend), screens/codex.tsx (Menü + Pause, ui-state codexOpen/Rubrik/Eintrag), components/shape-svg.tsx. Tasten R/E (KEY_ACTIONS). BUILT_MILESTONE = 6.
+- Daten: data/codex.ts (Eintrags-IDs = Vertrag mit sim: Familie, ZombieType, UnitTypeId, MutationId, Mechanik), i18n codex-de/en.ts (typisiert über codexTexts), m6-de/en.ts, research-ui.ts (Zweig je Forschungs-ID, Umland-Ziele mit Kartenposition), 4 Szenarien quellbach, moorfeld, kanalgrund, rotenfels.
+- Harness: ?types=1 (alle Typen), ?mission=1 (Fake-Mission mit Forschung/Expedition/Mutation/Kodex).
+- Offen: Umwelt-Overlays (Sporen, Boden/Wasser, Gas) brauchen Felder von der Sim; Kanaldeckel-Zustand (versiegelt) fehlt im View; Forschung zeigt Kosten/Dauer/Voraussetzung nicht (nicht im View); Zweig und Texte nur für genomeSequencing, Rest über tryT mit Roh-Key.
+
+## Nachtrag M5c B
+- Ressourcen: RESOURCE_ORDER = money/material/personnel, SUPPLY_ORDER mit SUPPLY_WARN 0,8 / SUPPLY_CRIT 0,4 in data/hud-economy.ts; resource-bar.tsx 3 Blöcke + Warnsymbole aus MissionView.supply. In Missionen Geld aus mission.resources.money lesen (counters.budget nur Freimodus).
+- Regimenter: data/hud-regiments.ts; hud/regiment-cards, regiment-dialog, regiment-list; tools/regiment-tool.ts (arm, checkPlacement, buildingRoom). regimentDraft/placeHover in view-state, disbandConfirm/regimentsCollapsed in ui-state. Karte layers/regiments.ts (Linienstil je Status). post.buildingId < 0 = freie Stelle; Ausbau von Stufe L kostet cost[L].
+- Entfernt: Aufträge, Reserve-Anzeige, order-*-Dateien, hud-orders.ts. commandTab: regiments/defense/civil.
+- Mauer: Umriss per Klick (isPerimeter, PERIMETER_* in data/hud.ts), Doppelklick sendet PlaceWallPerimeter; Tor: nearestWall in build-preview.ts, PlaceStructure 'gate'.
+- i18n m5c-de/en.ts; Harness ?regs=1, ?tool=regiment.
+- Tutorial-IDs: cmd-tab-regiments, cmd-regiment-<typ>, regiment-list, regiment-<id>, regiment-mode-<id>, regiment-upgrade-<id>, regiment-disband-<id>, regiment-dialog, regiment-draft-*, hud-res-*, hud-supply-*, cmd-structure-wall/barricade/gate, tool-hint.
+- Offen: Expeditionen schicken jetzt ein Regiment (LaunchExpedition { targetId, regimentId }); Mauer-Kostenschätzung mit Sim abgleichen.
+
+## Nachtrag M5c B
+- Ressourcen: RESOURCE_ORDER = money/material/personnel, SUPPLY_ORDER mit SUPPLY_WARN 0,8 / SUPPLY_CRIT 0,4 in data/hud-economy.ts; resource-bar.tsx 3 Blöcke + Warnsymbole aus MissionView.supply. In Missionen Geld aus mission.resources.money lesen (counters.budget nur Freimodus).
+- Regimenter: data/hud-regiments.ts; hud/regiment-cards, regiment-dialog, regiment-list; tools/regiment-tool.ts (arm, checkPlacement, buildingRoom). regimentDraft/placeHover in view-state, disbandConfirm/regimentsCollapsed in ui-state. Karte layers/regiments.ts (Linienstil je Status). post.buildingId < 0 = freie Stelle; Ausbau von Stufe L kostet cost[L].
+- Entfernt: Aufträge, Reserve-Anzeige, order-*-Dateien, hud-orders.ts. commandTab: regiments/defense/civil.
+- Mauer: Umriss per Klick (isPerimeter, PERIMETER_* in data/hud.ts), Doppelklick sendet PlaceWallPerimeter; Tor: nearestWall in build-preview.ts, PlaceStructure 'gate'.
+- i18n m5c-de/en.ts; Harness ?regs=1, ?tool=regiment.
+- Tutorial-IDs: cmd-tab-regiments, cmd-regiment-<typ>, regiment-list, regiment-<id>, regiment-mode-<id>, regiment-upgrade-<id>, regiment-disband-<id>, regiment-dialog, regiment-draft-*, hud-res-*, hud-supply-*, cmd-structure-wall/barricade/gate, tool-hint.
+- Offen: Expeditionen schicken jetzt ein Regiment (LaunchExpedition { targetId, regimentId }); Mauer-Kostenschätzung mit Sim abgleichen.

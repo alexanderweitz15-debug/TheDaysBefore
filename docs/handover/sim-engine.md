@@ -86,3 +86,31 @@ graph.ts: Brückenstücke enden exakt an Uferpunkten (4 m Überstand nur beim Ma
 - DefendLine: Posten 3 m hinter der Linie, Feindseite = mehr Zombies, sonst weg vom HQ/Kartenmitte, alle 2 s neu. HoldZone: höchste Gebäude zuerst, Rest auf Straßenposten, säubert Zone (aggressiv: Zone + Reichweite). OccupyBuilding: nicht beißbar, halber Schaden, +3 m Sicht je Stockwerk, schießt aus dem Gebäude; Integrität sinkt unter Druck, bei 0 Rauswurf mit 25 % Schaden, Auftrag lost. Reserve verteidigt HQ in 80 m.
 - Offen: Integrität regeneriert nicht; MoveUnits-Trupps verlassen Auftrag und zählen nicht als Reserve.
 - Leistung: 200 Trupps in 22 Aufträgen + 31k Zombies 11,5/15,1 ms; updateOrders 0,03 ms.
+
+## Nachtrag M6 A1–A3 (Familien, Mutation, Forschung)
+- Neu: src/sim/horde/specials.ts, src/sim/infection/{hazards,sewer}.ts, src/sim/mutation/mutation.ts, src/sim/research/{research,expeditions}.ts, src/data/{research,expeditions}.ts; Tests families.test.ts (21), mutation.test.ts (12), research.test.ts (13).
+- Overlays spores/gas/contamination im 8-m-Raster; MissionView.sewer, expeditionTargets, erweiterte Forschungsansicht; Kodex-Speicherung über Reihenfolge von CODEX_ENTRIES (src/data/codex.ts, nur anhängen).
+- Festlegungen: Mutation, Proben, Forschung, Kodex und Tiere nur in Missionen (auch viral, GDD 8 Typ 18); Larvenschwarm: Einzeltreffer max. eine Larve, Fläche ungedeckelt; Kanaldeckel: Kosten beim Befehl, Pioniere 20 s im 40-m-Umkreis; Expeditionsziel einmal pro Mission; Myzel verlangsamt nur Trupps.
+- Leistung: 30k/10k 12,1/16,5 ms; 3.000 Spezialtypen je Familie 12,4–12,9 ms mittel.
+- Balance offen: Brandtrupp ist bei gleichem Budget gegen fast alle Familien bester Konter (nur Pilz: Mörser).
+- Nicht umgesetzt: Bauplan-/Aufklärungsbelohnungen der Expeditionen, ABC-Checkpoints, Lichtscheu Puppenspieler (M7).
+- Core neu (nach A3): StructureKind 'fungicide', FX 'fire' (param Radius), SewerView.infested.
+
+## Nachtrag M5c-A (Regimenter, 3 Ressourcen)
+- data/economy/economy.ts: StockId (Ressourcen + Versorgung), PERSONNEL, SUPPLY_START, SUPPLY; Miliz entfernt; investigateCost.money.
+- sim/economy/economy.ts: alle Bestände in STOCKS (money, material, personnel, ammo, fuel, food, power, medicine, research); R.money statt R.budget; Geld zusätzlich in counters.budget (resources.money spiegelt). Neu draw(), canPay(), pay(), supply(), demand/delivered/coverage, recruited.
+- production.ts: Bedarf/Lieferung je Versorgung, closeSupplies -> Deckungsgrad 0..1 (Strom = Erzeugung/Bedarf). recruit(): Pool = Bevölkerung × (Wehrpflicht % + 0,25 × Helfer %) + Freiwillige − Rekrutierte; 3 %/min × Moral/100.
+- Mangel: Trupps füllen in Missionen überall mit 50 % Depotrate nach; Sanitäter verbrauchen Medizin; Forschung kostet beim Start Geld (8 je Punkt), Impfung zieht Medizin.
+- Regimenter (sim/orders/regiments.ts): je Regiment ein Auftrag (OK_BUILDING bei Garnison, sonst OK_POINT, Posten im 6-m-Ring); fill()/Reserve überspringen Regimentstrupps; Gebäude fällt -> Posten um das Gebäude neu. S&D: bewaffnete Trupps verlassen Posten (US_FREE, aggressiv), suchen nächsten Zombie-Schwarm per Ringsuche im Dichteraster innerhalb huntRadiusM (0 = Stadt), Rückkehr bei 0 Zielen. Ausbau füllt auf nächste Stufe auf (ersetzt Verluste); Auflösen gibt Personal × DISBAND_PERSONNEL_RETURN × Stärke zurück. Hash erst ab erstem Kauf. REGIMENT_RULES in data/regiments.ts.
+- Expedition: Regiment 'expedition', Trupps kehren am HQ zurück, dann zum Posten.
+- structures.ts: placePerimeter schließt Ring; Tor auf Mauer ersetzt Stück (splitWall baut Reste mit gleichem Zustand/HP-Anteil).
+- M6-Reste: burnArea -> FX 'fire'; Sewer.trafficAt -> infested (60 s, noch Konstante).
+- Offen: Jagdfeld zum nächsten Menschen + Sieg 'stranded' (STRANDED in data/scoring.ts) + 3 Tests; 14 alte Wirtschaftstests auf 3 Ressourcen; Typfehler budget in orders.test.ts; fungicide (Core jetzt da); Bench wiederholen (outbreak-medium +10,2 %).
+
+## Nachtrag M5c-A2
+- Jagen: horde/reach.ts, hunt.test.ts; Zombies folgen immer dem Feld zum nächsten Menschen (Zivilisten, Trupps, Garnisonen), Mauern durchbrechbar, Wasser/Gebäude trennen; Feld nur bei lebenden Zombies. FLOW_FIELD: goalMinIntervalTicks 100, goalRefreshTicks 400.
+- Sieg 'stranded': outcome/stranded.ts in result.ts, Moment zombiesStranded; braucht ≥ 1 lebenden Zombie; Inkubierende, aufstehende Leichen, infizierte Soldaten, Kanaldeckel zählen als Bedrohung; 4 Tests.
+- Fungizid: STRUCTURES.fungicide, STRUCTURE_RULES.fungicide {radiusM, sporesPerS, powerDemand}, STRUCTURE_MATERIAL 50.
+- S&D: Regimenter verteilen sich auf verschiedene Schwärme, bleiben dran, ohne Sicht bis 4 m heran, jagende Trupps ×1,5 Tempo (REGIMENT_RULES.closeInM, huntSpeedFactor).
+- Wirtschaftstests auf 3 Ressourcen; SEWER.infestedWindowS als Daten.
+- Bench: 30k/10k ~8,9 ms (p95 ~10–11), alle 22–26 % besser als Referenz.
