@@ -1,25 +1,25 @@
-// Command bar (GDD 14): tabs Units (buys into the reserve) / Orders / Defense / Civil with icons and costs;
+// Command bar (GDD 14): tabs Regiments / Defense / Civil with icons and costs;
 // window buttons as small icons at the right.
-import type { StructureKind, UnitTypeId } from '../../core/commands';
+import type { StructureKind } from '../../core/commands';
 import type { CommandSink, SimView } from '../../core/types/app';
 import { STRUCTURES } from '../../data/buildings/defense';
-import { BUY_SHIFT_COUNT, ORDER_TOOLS, type OrderTool } from '../../data/hud-orders';
-import { UNIT_TYPE_ORDER, UNITS } from '../../data/units/present';
 import { activeTool, type BuildArm, buildArm, type ToolName } from '../../render/view-state';
 import { Glyph } from '../components/icons';
-import { numberLocale, t, tryT } from '../i18n';
+import { numberLocale, t } from '../i18n';
 import { areaFireUnits, armAttackArea } from '../tools/attack-tool';
-import { armOrder, hqPosition } from '../tools/order-tool';
+import { armSealManhole } from '../tools/manhole-tool';
 import { cancelTool } from '../tools/zone-tools';
 import { commandTab, type SidePanelId, sidePanel } from '../ui-state';
+import { RegimentCards } from './regiment-cards';
 import { usePoll } from './use-poll';
 
-const LOCAL_PLAYER = 0;
-const TABS = ['units', 'orders', 'defense', 'civil'] as const;
+const TABS = ['regiments', 'defense', 'civil'] as const;
 const WINDOWS: ReadonlyArray<{ id: SidePanelId; key: string }> = [
   { id: 'economy', key: '' },
   { id: 'population', key: 'P' },
   { id: 'decrees', key: '' },
+  { id: 'research', key: 'R' },
+  { id: 'expeditions', key: 'E' },
 ];
 const STRUCTURE_ORDER: readonly StructureKind[] = [
   'barricade',
@@ -30,22 +30,16 @@ const STRUCTURE_ORDER: readonly StructureKind[] = [
   'charge',
   'watchtower',
   'depot',
+  'fungicide',
 ];
 const CIVIL: ReadonlyArray<{
-  tool: Exclude<ToolName, 'none' | 'build' | 'attackArea' | OrderTool>;
+  tool: Exclude<ToolName, 'none' | 'build' | 'attackArea' | 'placeRegiment'>;
   key: 'K' | 'Z' | 'V';
 }> = [
   { tool: 'corridor', key: 'K' },
   { tool: 'safeZone', key: 'Z' },
   { tool: 'rallyPoint', key: 'V' },
 ];
-
-/** Short button label if the unit has one (i18n unit.<id>.short), else the full name. */
-function shortName(u: UnitTypeId): string {
-  const k = `unit.${u}.short`;
-  const v = tryT(k);
-  return v === k ? t(`unit.${u}`) : v;
-}
 
 function arm(a: BuildArm): void {
   cancelTool();
@@ -84,9 +78,9 @@ function Item({ id, glyph, label, tip, cost, locked, active, badge, onPick }: It
   );
 }
 
-export function CommandBar({ sim, commands }: { sim: SimView; commands: CommandSink }) {
+export function CommandBar({ sim }: { sim: SimView; commands: CommandSink }) {
   usePoll();
-  const budget = sim.mission?.resources.budget.amount ?? sim.stats.counters.budget;
+  const budget = sim.mission?.resources.money.amount ?? sim.stats.counters.budget;
   const fmt = new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 0 });
   const tab = commandTab.value;
   const tool = activeTool.value;
@@ -130,48 +124,9 @@ export function CommandBar({ sim, commands }: { sim: SimView; commands: CommandS
         </fieldset>
       </div>
       <div class="sz-cmdbar__items" role="tabpanel">
-        {tab === 'units' &&
-          UNIT_TYPE_ORDER.filter((u) => u !== 'militia').map((u: UnitTypeId) => (
-            <Item
-              key={u}
-              id={`unit-${u}`}
-              glyph={u}
-              label={shortName(u)}
-              tip={`${t(`unit.${u}`)}\n${t('cmd.buy.tip', { count: BUY_SHIFT_COUNT })}`}
-              cost={fmt.format(UNITS[u].cost)}
-              locked={budget < UNITS[u].cost}
-              active={false}
-              badge={t('cmd.reserve', { count: sim.reserve.idle[u] ?? 0 })}
-              onPick={(shift) => {
-                // Purchases go into the reserve at the HQ; the position is only a hint for the sim.
-                const hq = hqPosition(sim);
-                const n = shift
-                  ? Math.max(1, Math.min(BUY_SHIFT_COUNT, Math.floor(budget / UNITS[u].cost)))
-                  : 1;
-                for (let i = 0; i < n; i++)
-                  commands.submit({
-                    playerId: LOCAL_PLAYER,
-                    type: 'PlaceUnit',
-                    payload: { unitType: u, x: hq.x, y: hq.y },
-                  });
-              }}
-            />
-          ))}
-        {tab === 'orders' && (
+        {tab === 'regiments' && (
           <>
-            {ORDER_TOOLS.map((k) => (
-              <Item
-                key={k}
-                id={`order-${k}`}
-                glyph={k}
-                label={t(`cmd.order.${k}`)}
-                tip={`${t(`cmd.order.${k}`)}\n${t('cmd.order.tip')}`}
-                cost={t(`cmd.order.${k}.how`)}
-                locked={false}
-                active={tool === k}
-                onPick={() => armOrder(sim, k)}
-              />
-            ))}
+            <RegimentCards mission={sim.mission} />
             {areaFireUnits(sim).length > 0 && (
               <Item
                 id="fire-support"
@@ -193,7 +148,14 @@ export function CommandBar({ sim, commands }: { sim: SimView; commands: CommandS
                 key={k}
                 id={`structure-${k}`}
                 glyph={k}
-                label={t(`structure.${k}`)}
+                label={k === 'gate' ? t('cmd.gate') : t(`structure.${k}`)}
+                tip={
+                  k === 'gate'
+                    ? t('tool.gate.hint')
+                    : k === 'wall' || k === 'barricade'
+                      ? t('tool.wall.perimeter')
+                      : undefined
+                }
                 cost={s.line ? t('cmd.costPerM', { cost: fmt.format(s.cost) }) : fmt.format(s.cost)}
                 locked={budget < s.cost}
                 active={tool === 'build' && armed?.kind === 'structure' && armed.structure === k}
@@ -217,6 +179,18 @@ export function CommandBar({ sim, commands }: { sim: SimView; commands: CommandS
               }}
             />
           ))}
+        {tab === 'civil' && (sim.map?.sewer.manholeCount ?? 0) > 0 && (
+          <Item
+            id="civil-sealManhole"
+            glyph="sealManhole"
+            label={t('cmd.sealManhole')}
+            tip={t('cmd.sealManhole.tip')}
+            cost={t('cmd.sealManhole.how')}
+            locked={false}
+            active={tool === 'sealManhole'}
+            onPick={armSealManhole}
+          />
+        )}
       </div>
     </nav>
   );

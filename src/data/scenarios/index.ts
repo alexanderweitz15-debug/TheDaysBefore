@@ -5,7 +5,11 @@ import { de } from '../i18n/de';
 import { en } from '../i18n/en';
 import { SCENARIO as hafenstadt } from './hafenstadt';
 import { SCENARIO as kaltenbach } from './kaltenbach';
+import { SCENARIO as kanalgrund } from './kanalgrund';
+import { SCENARIO as moorfeld } from './moorfeld';
+import { SCENARIO as quellbach } from './quellbach';
 import { SCENARIO as rheinstadt } from './rheinstadt';
+import { SCENARIO as rotenfels } from './rotenfels';
 import { parseScenario } from './schema';
 import { makeSkirmish } from './skirmish';
 
@@ -15,6 +19,10 @@ export const SCENARIOS: readonly ScenarioDef[] = [
   parseScenario('rheinstadt.ts', rheinstadt),
   parseScenario('hafenstadt.ts', hafenstadt),
   parseScenario('kaltenbach.ts', kaltenbach),
+  parseScenario('quellbach.ts', quellbach),
+  parseScenario('moorfeld.ts', moorfeld),
+  parseScenario('kanalgrund.ts', kanalgrund),
+  parseScenario('rotenfels.ts', rotenfels),
 ];
 
 const TEXT_FIELDS = ['name', 'briefing', 'goal'] as const;

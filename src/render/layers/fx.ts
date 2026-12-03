@@ -197,6 +197,42 @@ export class FxLayer {
       case 'mineBlast':
         this.explode(x, y, param > 0 ? param : EXPLOSION_DEFAULT_RADIUS_M, FX.mineBlast.scale, false, nowMs);
         break;
+      case 'fire': {
+        const f = FX.fire;
+        const r = param > 0 ? param : 2;
+        for (let k = this.n(f.flames); k > 0; k--) {
+          const a = rnd() * Math.PI * 2;
+          const d = Math.sqrt(rnd()) * r;
+          this.dots.spawn(
+            x + Math.cos(a) * d,
+            y + Math.sin(a) * d,
+            (rnd() - 0.5) * 0.8,
+            (rnd() - 0.5) * 0.8 - 0.6,
+            f.flameMs * (0.6 + rnd() * 0.6),
+            0.9,
+            0.2,
+            calm ? 0.45 : 0.85,
+            0,
+            rnd() < 0.5 ? palette.combat.fire : palette.combat.spark,
+            1.5,
+          );
+        }
+        for (let k = this.n(f.smoke); k > 0; k--)
+          this.dots.spawn(
+            x + (rnd() - 0.5) * r,
+            y + (rnd() - 0.5) * r,
+            (rnd() - 0.5) * 1.2,
+            -1,
+            f.smokeMs * (0.7 + rnd() * 0.3),
+            0.7,
+            1.8,
+            0.4,
+            0,
+            palette.combat.smoke,
+            0.8,
+          );
+        break;
+      }
       case 'death': {
         if (settings.violence.peek() === 'off') break;
         const k0 = settings.violence.peek() === 'low' ? 0.5 : 1;

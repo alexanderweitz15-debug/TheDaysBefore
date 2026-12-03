@@ -1,4 +1,6 @@
 // Render tuning values (display only, never read by the simulation).
+import type { PathogenFamily } from '../core/commands';
+import type { ZombieType } from '../core/types/zones';
 
 /** Below this zoom the view is "strategic": zombies are drawn as a density texture. */
 export const ZOOM_STRATEGIC = 0.25;
@@ -38,17 +40,53 @@ export const AGENT_MAX_STEP_M = 10;
 
 // --- M2: zombie types, civilians, corpses, zones ---
 
-export type ZombieShape = 'diamond' | 'ellipse' | 'notched' | 'rimmed' | 'star';
+export type ZombieShape =
+  | 'diamond'
+  | 'ellipse'
+  | 'notched'
+  | 'rimmed'
+  | 'star'
+  | 'triangle'
+  | 'bloated'
+  | 'spore'
+  | 'asterisk'
+  | 'fruit'
+  | 'hexagon'
+  | 'swarm'
+  | 'cross'
+  | 'crescent'
+  | 'plate'
+  | 'arrow'
+  | 'wing'
+  | 'drop';
+export interface ZombieLook {
+  shape: ZombieShape;
+  radiusM: number;
+  capacity: number;
+  /** Infection family whose color tints the type; animals carry the family of the mission. */
+  family: PathogenFamily | 'animal';
+}
 /** Look per zombie type, keyed like ZOMBIE_TYPES. Civilians are round dots, so no zombie shape is round. */
-export const ZOMBIE_LOOK: Record<
-  'walker' | 'sprinter' | 'screamer' | 'colossus' | 'patientZero',
-  { shape: ZombieShape; radiusM: number; capacity: number }
-> = {
-  walker: { shape: 'diamond', radiusM: 0.6, capacity: 60_000 },
-  sprinter: { shape: 'ellipse', radiusM: 0.6, capacity: 10_000 },
-  screamer: { shape: 'notched', radiusM: 0.7, capacity: 5_000 },
-  colossus: { shape: 'rimmed', radiusM: 1.4, capacity: 2_000 },
-  patientZero: { shape: 'star', radiusM: 1.1, capacity: 64 },
+export const ZOMBIE_LOOK: Record<ZombieType, ZombieLook> = {
+  walker: { shape: 'diamond', radiusM: 0.6, capacity: 60_000, family: 'viral' },
+  sprinter: { shape: 'ellipse', radiusM: 0.6, capacity: 10_000, family: 'viral' },
+  screamer: { shape: 'notched', radiusM: 0.7, capacity: 5_000, family: 'viral' },
+  colossus: { shape: 'rimmed', radiusM: 1.4, capacity: 2_000, family: 'viral' },
+  patientZero: { shape: 'star', radiusM: 1.1, capacity: 64, family: 'viral' },
+  bloater: { shape: 'bloated', radiusM: 0.85, capacity: 5_000, family: 'bacterial' },
+  acidSpitter: { shape: 'triangle', radiusM: 0.7, capacity: 5_000, family: 'bacterial' },
+  plagueHost: { shape: 'drop', radiusM: 0.7, capacity: 5_000, family: 'bacterial' },
+  sporeCarrier: { shape: 'spore', radiusM: 1.0, capacity: 5_000, family: 'fungal' },
+  myceliumGrower: { shape: 'asterisk', radiusM: 0.9, capacity: 3_000, family: 'fungal' },
+  fruitingBody: { shape: 'fruit', radiusM: 2.2, capacity: 1_000, family: 'fungal' },
+  host: { shape: 'hexagon', radiusM: 0.6, capacity: 30_000, family: 'parasitic' },
+  larvaSwarm: { shape: 'swarm', radiusM: 1.3, capacity: 5_000, family: 'parasitic' },
+  puppeteer: { shape: 'cross', radiusM: 0.75, capacity: 2_000, family: 'parasitic' },
+  gasWraith: { shape: 'crescent', radiusM: 0.8, capacity: 3_000, family: 'chemical' },
+  armorSkin: { shape: 'plate', radiusM: 0.8, capacity: 10_000, family: 'chemical' },
+  rat: { shape: 'ellipse', radiusM: 0.35, capacity: 5_000, family: 'animal' },
+  dog: { shape: 'arrow', radiusM: 0.55, capacity: 5_000, family: 'animal' },
+  crow: { shape: 'wing', radiusM: 0.45, capacity: 5_000, family: 'animal' },
 };
 /** Larger minimum on-screen radius for highlighted sprites (patient zero), px. */
 export const HIGHLIGHT_MIN_RADIUS_PX = 5;
@@ -56,6 +94,9 @@ export const HIGHLIGHT_MIN_RADIUS_PX = 5;
 export const PANIC_FLICKER_MS = 360;
 export const PANIC_FLICKER_DIM = 0.45;
 export const PANIC_CAPACITY = 10_000;
+
+/** Corpse decal shape per family in pattern mode (GDD 5 Farblogik: dots, hatching, mesh, waves, cloud, grid), in family order. */
+export const CORPSE_PATTERN_SHAPES = ['bar', 'hatchBar', 'asterisk', 'wave', 'cloud', 'gridSq'] as const;
 
 /** Corpse decals. */
 export const CORPSE_RADIUS_M = 0.55;
@@ -99,3 +140,9 @@ export const AGENT_CULL_MARGIN_M = 20;
 export const FIT_INSET_TOP_PX = 90;
 export const FIT_INSET_BOTTOM_PX = 130;
 export const FIT_MARGIN = 0.95;
+
+/** Sewer manholes (GDD 8 parasitic counter): screen px radius, pick tolerance, zoom from which they show without the tool. */
+export const MANHOLE_RADIUS_PX = 5;
+export const MANHOLE_PICK_PX = 14;
+export const MANHOLE_MIN_ZOOM = 1;
+export const MANHOLE_TUNNEL_ALPHA = 0.35;

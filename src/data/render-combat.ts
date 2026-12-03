@@ -19,7 +19,11 @@ export const SOLDIER = { headR: 0.4, shoulderW: 0.65, shoulderD: 0.35, spacing: 
 /** Per-type extras of the close view: weapon length m, optional gear. */
 export const UNIT_GEAR: Record<
   UnitTypeId,
-  { weaponM: number; weaponW: number; gear: 'none' | 'tripod' | 'tube' | 'pack' | 'shield' | 'bag' | 'scope' }
+  {
+    weaponM: number;
+    weaponW: number;
+    gear: 'none' | 'tripod' | 'tube' | 'pack' | 'shield' | 'bag' | 'scope' | 'tank' | 'filter';
+  }
 > = {
   infantry: { weaponM: 0.7, weaponW: 0.05, gear: 'none' },
   militia: { weaponM: 0.5, weaponW: 0.05, gear: 'none' },
@@ -29,6 +33,8 @@ export const UNIT_GEAR: Record<
   engineers: { weaponM: 0.5, weaponW: 0.05, gear: 'pack' },
   riotPolice: { weaponM: 0.4, weaponW: 0.05, gear: 'shield' },
   medics: { weaponM: 0.3, weaponW: 0.04, gear: 'bag' },
+  incendiary: { weaponM: 0.8, weaponW: 0.1, gear: 'tank' },
+  cbrn: { weaponM: 0.4, weaponW: 0.05, gear: 'filter' },
 };
 
 /** Status bars above units: size in screen px, thresholds from GDD 14 (yellow at 25 %, red and pulsing at 10 %). */
@@ -95,6 +101,8 @@ export const FX = {
   },
   mineBlast: { radiusFactor: 0.6, scale: 0.7 },
   death: { puffs: 3, puffMs: 450 },
+  /** Burning patch: param = radius in m; flames and smoke per event (events repeat while it burns). */
+  fire: { flames: 3, flameMs: 450, smoke: 1, smokeMs: 1400 },
 } as const satisfies Record<FxType, object>;
 /** Default blast radius in meters when an explosion event carries no parameter. */
 export const EXPLOSION_DEFAULT_RADIUS_M = 8;
@@ -127,7 +135,7 @@ export const ATTACK_CROSS_PX = 10;
 /** Symbol per structure kind: which family draws it. */
 export const STRUCTURE_FAMILY: Record<
   StructureKind,
-  'wall' | 'barricade' | 'wire' | 'gate' | 'mines' | 'charge' | 'tower' | 'depot'
+  'wall' | 'barricade' | 'wire' | 'gate' | 'mines' | 'charge' | 'tower' | 'depot' | 'sprayer'
 > = {
   wall: 'wall',
   barricade: 'barricade',
@@ -137,6 +145,7 @@ export const STRUCTURE_FAMILY: Record<
   charge: 'charge',
   watchtower: 'tower',
   depot: 'depot',
+  fungicide: 'sprayer',
 };
 
 /** Preview alphas (build and attack previews). */

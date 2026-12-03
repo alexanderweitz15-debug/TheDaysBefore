@@ -7,6 +7,7 @@ import {
   AGENT_MAX_RADIUS_PX,
   AGENT_MAX_STEP_M,
   AGENT_MIN_RADIUS_PX,
+  ZOMBIE_RADIUS_M,
 } from '../../data/render';
 import { cameraView } from '../view-state';
 
@@ -25,7 +26,7 @@ export class AgentSet {
   constructor(
     private readonly texture: Texture,
     private readonly texSize: number,
-    private readonly tint: number,
+    private tint: number,
     private readonly radiusM: number,
     initialCapacity: number,
     /** Kind codes this set draws (lookup by kind byte); null takes all. */
@@ -110,7 +111,9 @@ export class AgentSet {
   }
 
   private scaleFor(zoom: number): number {
-    const radiusPx = Math.min(AGENT_MAX_RADIUS_PX, Math.max(this.minRadiusPx, this.radiusM * zoom));
+    // Big types (colossus, fruiting body) keep a larger on-screen cap so size stays a cue (GDD 5).
+    const cap = AGENT_MAX_RADIUS_PX * Math.max(1, this.radiusM / ZOMBIE_RADIUS_M);
+    const radiusPx = Math.min(cap, Math.max(this.minRadiusPx, this.radiusM * zoom));
     return (radiusPx * 2) / zoom / this.texSize;
   }
 
@@ -125,6 +128,14 @@ export class AgentSet {
       this.poolGrew = true;
     }
     return p;
+  }
+
+  /** Recolors all particles (animals follow the mission family). Tint is a static property: update the buffer. */
+  setTint(color: number): void {
+    if (color === this.tint) return;
+    this.tint = color;
+    for (const p of this.pool) p.tint = color;
+    this.view.update();
   }
 
   setVisible(v: boolean): void {

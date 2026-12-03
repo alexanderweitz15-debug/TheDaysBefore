@@ -1,20 +1,24 @@
 // Economy, population, decrees and warning signs (GDD 6). Starting values for balancing.
-import type { EconomyBuildingKind, ResourceId, StructureKind, UnitTypeId } from '../../core/commands';
+import type { EconomyBuildingKind, ResourceId, StructureKind, SupplyId } from '../../core/commands';
 import type { District } from '../../core/types/map';
+
+/** Player resources plus the automatic supplies (decision 2026-12-03); the economy keeps one stock per id. */
+export type StockId = ResourceId | SupplyId;
 
 export interface EconomyBuildingSpec {
   /** Districts whose buildings can be repurposed into this kind. */
   fromDistricts: District[];
+  /** Paid in money and material. */
   repurposeCost: Partial<Record<ResourceId, number>>;
   repurposeS: number;
   workers: number;
   /** Power demand in units; produced power counts as negative demand. */
   power: number;
   /** Per minute at full staffing. Inputs are consumed, outputs produced (max two-stage chains). */
-  inputsPerMin: Partial<Record<ResourceId, number>>;
-  outputsPerMin: Partial<Record<ResourceId, number>>;
-  /** Added storage capacity. */
-  storage: Partial<Record<ResourceId, number>>;
+  inputsPerMin: Partial<Record<StockId, number>>;
+  outputsPerMin: Partial<Record<StockId, number>>;
+  /** Added storage capacity (internal buffers for supplies). */
+  storage: Partial<Record<StockId, number>>;
 }
 
 const none = { inputsPerMin: {}, outputsPerMin: {}, storage: {} };
@@ -27,12 +31,12 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
     repurposeS: 0,
     workers: 0,
     power: 0,
-    storage: { budget: 1e9, material: 2000, fuel: 1000, ammo: 2000, medicine: 500, food: 3000 },
+    storage: { money: 1e9, material: 2000, fuel: 1000, ammo: 2000, medicine: 500, food: 3000 },
   },
   steelworks: {
     ...none,
     fromDistricts: ['industrial'],
-    repurposeCost: { budget: 800 },
+    repurposeCost: { money: 800 },
     repurposeS: 40,
     workers: 120,
     power: 20,
@@ -41,7 +45,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   scrapyard: {
     ...none,
     fromDistricts: ['industrial', 'harbor'],
-    repurposeCost: { budget: 300 },
+    repurposeCost: { money: 300 },
     repurposeS: 20,
     workers: 40,
     power: 0,
@@ -50,7 +54,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   chemicalPlant: {
     ...none,
     fromDistricts: ['industrial'],
-    repurposeCost: { budget: 900 },
+    repurposeCost: { money: 900 },
     repurposeS: 45,
     workers: 80,
     power: 25,
@@ -59,7 +63,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   ammoFactory: {
     ...none,
     fromDistricts: ['industrial'],
-    repurposeCost: { budget: 1200 },
+    repurposeCost: { money: 1200 },
     repurposeS: 50,
     workers: 100,
     power: 20,
@@ -69,7 +73,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   refinery: {
     ...none,
     fromDistricts: ['industrial', 'harbor'],
-    repurposeCost: { budget: 1500 },
+    repurposeCost: { money: 1500 },
     repurposeS: 60,
     workers: 90,
     power: 30,
@@ -78,7 +82,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   fuelDepot: {
     ...none,
     fromDistricts: ['industrial', 'harbor', 'commercial'],
-    repurposeCost: { budget: 400 },
+    repurposeCost: { money: 400 },
     repurposeS: 20,
     workers: 10,
     power: 0,
@@ -87,7 +91,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   powerPlant: {
     ...none,
     fromDistricts: ['industrial'],
-    repurposeCost: { budget: 2000 },
+    repurposeCost: { money: 2000 },
     repurposeS: 60,
     workers: 60,
     power: -200,
@@ -96,7 +100,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   generator: {
     ...none,
     fromDistricts: ['industrial', 'commercial', 'residential', 'hospital'],
-    repurposeCost: { budget: 300, material: 50 },
+    repurposeCost: { money: 300, material: 50 },
     repurposeS: 15,
     workers: 4,
     power: -30,
@@ -105,7 +109,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   warehouse: {
     ...none,
     fromDistricts: ['industrial', 'harbor', 'commercial'],
-    repurposeCost: { budget: 300 },
+    repurposeCost: { money: 300 },
     repurposeS: 15,
     workers: 10,
     power: 0,
@@ -114,7 +118,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   hospital: {
     ...none,
     fromDistricts: ['hospital'],
-    repurposeCost: { budget: 500 },
+    repurposeCost: { money: 500 },
     repurposeS: 30,
     workers: 80,
     power: 25,
@@ -123,7 +127,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   pharma: {
     ...none,
     fromDistricts: ['industrial', 'university'],
-    repurposeCost: { budget: 1500 },
+    repurposeCost: { money: 1500 },
     repurposeS: 60,
     workers: 60,
     power: 25,
@@ -133,7 +137,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   lab: {
     ...none,
     fromDistricts: ['university', 'hospital', 'commercial'],
-    repurposeCost: { budget: 1000 },
+    repurposeCost: { money: 1000 },
     repurposeS: 40,
     workers: 30,
     power: 20,
@@ -142,7 +146,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   university: {
     ...none,
     fromDistricts: ['university'],
-    repurposeCost: { budget: 600 },
+    repurposeCost: { money: 600 },
     repurposeS: 30,
     workers: 50,
     power: 15,
@@ -151,7 +155,7 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   farm: {
     ...none,
     fromDistricts: ['suburb'],
-    repurposeCost: { budget: 300 },
+    repurposeCost: { money: 300 },
     repurposeS: 20,
     workers: 40,
     power: 0,
@@ -160,11 +164,11 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
   market: {
     ...none,
     fromDistricts: ['commercial', 'oldtown'],
-    repurposeCost: { budget: 200 },
+    repurposeCost: { money: 200 },
     repurposeS: 15,
     workers: 20,
     power: 2,
-    outputsPerMin: { food: 40, budget: 30 },
+    outputsPerMin: { food: 40, money: 30 },
   },
 };
 
@@ -173,20 +177,25 @@ export const POPULATION = {
   taxPerResidentPerMin: 0.08,
   /** Food per resident per minute; shortage lowers morale. */
   foodPerResidentPerMin: 0.01,
-  /** Conscripts form militia: residents per militia squad (GDD 9: Miliz 10 Personen). */
-  conscriptsPerMilitia: 10,
   /** Default assignment in percent. */
-  defaultAssignment: { workers: 30, conscripts: 0, helpers: 10 },
+  defaultAssignment: { workers: 30, conscripts: 5, helpers: 10 },
   /** Conscription lowers taxes and morale (GDD 6). */
   conscriptTaxPenalty: 1,
   conscriptMoralePenaltyPer10Pct: 3,
   /** Helpers speed up building and repurposing: +x per 10 % helpers. */
   helperBuildBonusPer10Pct: 0.1,
-  /** Militia from conscripts (GDD 9 Miliz: 80 budget + 10 conscripts); not placeable via PlaceUnit. */
-  militiaUnitType: 'militia' as UnitTypeId,
-  militiaCost: 80,
-  militiaMaxSquads: 20,
-  militiaEveryS: 2,
+} as const;
+
+/**
+ * Personnel (decision 2026-12-03): fit residents available for regiments. Recruitable pool = population x
+ * (conscripts % + helperWeight x helpers %) / 100 plus volunteers, minus everyone recruited so far. Each minute
+ * inflowSharePerMin of the remaining pool joins, scaled by morale / 100.
+ */
+export const PERSONNEL = {
+  helperWeight: 0.25,
+  inflowSharePerMin: 0.03,
+  /** Default start stock if the scenario does not set personnel. */
+  start: 30,
 } as const;
 
 export const MORALE = {
@@ -240,6 +249,7 @@ export const STRUCTURE_MATERIAL: Record<StructureKind, number> = {
   charge: 15,
   watchtower: 60,
   depot: 40,
+  fungicide: 50,
 };
 
 export interface DecreeSpec {
@@ -272,7 +282,7 @@ export const WARNINGS = {
   escalateAfterS: 90,
   pressurePerEscalation: 0.25,
   /** Pressure 1 = outbreak now; pressure shortens the remaining countdown proportionally. */
-  investigateCost: { budget: 300 },
+  investigateCost: { money: 300 },
   investigateS: 30,
   /** Reward: countdown extension in seconds. */
   investigateRewardS: 60,
@@ -309,12 +319,29 @@ export const PHASES = {
 
 /** Default start resources if the scenario does not set them. */
 export const START_RESOURCES: Record<ResourceId, number> = {
-  budget: 6000,
+  money: 6000,
   material: 400,
-  fuel: 200,
+  personnel: PERSONNEL.start,
+};
+
+/** Automatic supplies (decision 2026-12-03): internal start buffers, capped by HQ/warehouse storage. */
+export const SUPPLY_START: Record<SupplyId, number> = {
   ammo: 1500,
-  medicine: 100,
+  fuel: 200,
   food: 1500,
   power: 0,
+  medicine: 100,
   research: 0,
 };
+
+/** Demands and shortage effects of the automatic supplies. Coverage = delivered / demanded per pass (1 = met). */
+export const SUPPLY = {
+  /** Missions: squads refill ammo anywhere at this share of the depot rate (depots and HQ: full rate). */
+  fieldResupplyShare: 0.5,
+  /** Medics use this much medicine per HP healed (missions); shortage slows healing. */
+  medicinePerHp: 0.01,
+  /** A running research project asks for this many research points per minute; below it research slows. */
+  researchDemandPerMin: 10,
+  /** Research projects also cost money per research point, paid when the project starts. */
+  researchMoneyPerPoint: 8,
+} as const;

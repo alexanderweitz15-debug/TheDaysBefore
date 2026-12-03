@@ -18,7 +18,7 @@ export function TopBar({ sim, commands }: { sim: SimView; commands: CommandSink 
     <header class="sz-panel sz-topbar" data-tutorial-id="top-bar">
       <div class="sz-topbar__left">
         {m ? (
-          <ResourceBar resources={m.resources} />
+          <ResourceBar resources={m.resources} supply={m.supply} />
         ) : (
           <span class="sz-mono sz-res__value" data-tutorial-id="hud-budget">
             {t('hud.budget')} {fmt.format(s.counters.budget)}

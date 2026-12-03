@@ -60,7 +60,7 @@ export function installGameKeys(sim: SimView, commands: CommandSink): () => void
     } else if (e.repeat) {
       return;
     } else if (e.code === keyOf('tabDefense')) commandTab.value = 'defense';
-    else if (e.code === keyOf('tabOrders')) commandTab.value = 'orders';
+    else if (e.code === keyOf('tabOrders')) commandTab.value = 'regiments';
     else if (e.code === keyOf('demolish') && selectedStructure.value !== null)
       requestDemolish(commands, selectedStructure.value);
     else if (e.code === keyOf('home')) {

@@ -5,7 +5,14 @@ import type { StructureKind, UnitTypeId } from '../../core/commands';
 import type { SimView } from '../../core/types/app';
 import { type CityMapData, TERRAIN } from '../../core/types/map';
 import { STRUCTURE_RULES, STRUCTURES } from '../../data/buildings/defense';
-import { MIN_LINE_LENGTH_M } from '../../data/hud';
+import { STRUCTURE_MATERIAL } from '../../data/economy/economy';
+import {
+  GATE_SNAP_M,
+  GATE_SNAP_PX,
+  MIN_LINE_LENGTH_M,
+  PERIMETER_KINDS,
+  PERIMETER_MIN_POINTS,
+} from '../../data/hud';
 import {
   ATTACK_CROSS_PX,
   ATTACK_ESTIMATE_MS,
@@ -26,7 +33,6 @@ import {
   PREVIEW_RING_ALPHA,
   PREVIEW_SAMPLE_M,
   STRUCTURE_MIN_PX,
-  UNIT_PLACE_RADIUS_M,
 } from '../../data/render-combat';
 import { UNIT_TYPE_ORDER, UNITS } from '../../data/units/present';
 import { numberLocale, t } from '../../ui/i18n';
@@ -41,6 +47,75 @@ export function placeable(map: CityMapData | null, x: number, y: number): boolea
   if (cx < 0 || cy < 0 || cx >= map.widthCells || cy >= map.heightCells) return false;
   const c = map.terrain[cy * map.widthCells + cx];
   return c !== TERRAIN.water && c !== TERRAIN.building;
+}
+
+/** Closest point on a live wall to (x, y) within the snap distance, with the wall direction; null if none. */
+export function nearestWall(
+  sim: SimView,
+  x: number,
+  y: number,
+  zoom: number,
+): { x: number; y: number; angle: number } | null {
+  const tol = Math.max(GATE_SNAP_M, GATE_SNAP_PX / zoom);
+  let best: { x: number; y: number; angle: number } | null = null;
+  let bestD = tol;
+  for (const st of sim.structures) {
+    if (st.kind !== 'wall' || st.state === 'destroyed') continue;
+    const p = st.shape;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i] as number;
+      const ay = p[i + 1] as number;
+      const dx = (p[i + 2] as number) - ax;
+      const dy = (p[i + 3] as number) - ay;
+      const l2 = dx * dx + dy * dy;
+      const f = l2 === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+      const qx = ax + dx * f;
+      const qy = ay + dy * f;
+      const d = Math.hypot(x - qx, y - qy);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: qx, y: qy, angle: Math.atan2(dy, dx) };
+      }
+    }
+  }
+  return best;
+}
+
+export interface PerimeterQuote {
+  lenAll: number;
+  lenFree: number;
+  money: number;
+  material: number;
+  lacks: 'money' | 'material' | null;
+}
+
+/** Free length and cost of a closed outline (same sampling as the preview); shared with the double-click. */
+export function perimeterQuote(sim: SimView, kind: StructureKind, pts: readonly number[]): PerimeterQuote {
+  const n = pts.length / 2;
+  const edges = n >= 3 ? n : n - 1;
+  let lenAll = 0;
+  let lenFree = 0;
+  for (let e = 0; e < edges; e++) {
+    const ax = pts[e * 2] as number;
+    const ay = pts[e * 2 + 1] as number;
+    const bx = pts[((e + 1) % n) * 2] as number;
+    const by = pts[((e + 1) % n) * 2 + 1] as number;
+    const len = Math.hypot(bx - ax, by - ay);
+    const k = Math.max(1, Math.ceil(len / PREVIEW_SAMPLE_M));
+    let free = 0;
+    for (let i = 0; i <= k; i++)
+      if (placeable(sim.map, ax + ((bx - ax) * i) / k, ay + ((by - ay) * i) / k)) free++;
+    lenAll += len;
+    lenFree += len * (free / (k + 1));
+  }
+  const money = STRUCTURES[kind].cost * lenFree;
+  const material = STRUCTURE_MATERIAL[kind] * lenFree;
+  const res = sim.mission?.resources;
+  const haveMoney = res?.money.amount ?? sim.stats.counters.budget;
+  let lacks: PerimeterQuote['lacks'] = null;
+  if (haveMoney < money) lacks = 'money';
+  else if (res && res.material.amount < material) lacks = 'material';
+  return { lenAll, lenFree, money, material, lacks };
 }
 
 const DEFAULT_AREA_RADIUS_M = UNIT_TYPE_ORDER.map((k) => UNITS[k].areaRadiusM).reduce(
@@ -127,8 +202,16 @@ export class PreviewLayer {
     const g = this.g;
     const spec = STRUCTURES[kind];
     const px = 1 / zoom;
-    const budget = sim.stats.counters.budget;
+    const budget = sim.mission?.resources.money.amount ?? sim.stats.counters.budget;
     const { cursorX: cx, cursorY: cy, startX, startY } = toolDraft;
+    if ((PERIMETER_KINDS as readonly string[]).includes(kind)) {
+      this.perimeter(sim, kind, zoom);
+      return;
+    }
+    if (kind === 'gate') {
+      this.gate(sim, zoom, budget);
+      return;
+    }
     if (spec.line) {
       if (Number.isNaN(startX)) {
         g.circle(cx, cy, 4 * px).fill({ color: palette.preview.ok, alpha: PREVIEW_LINE_ALPHA });
@@ -185,8 +268,8 @@ export class PreviewLayer {
     const rot = buildState.rotation;
     const c = Math.cos(rot);
     const s = Math.sin(rot);
-    const hw = kind === 'gate' ? half : half;
-    const hh = kind === 'gate' ? Math.max(0.6, STRUCTURE_MIN_PX * px) : half;
+    const hw = half;
+    const hh = half;
     if (kind === 'mines')
       g.circle(cx, cy, spec.sizeM)
         .fill({ color, alpha: PREVIEW_FILL_ALPHA * PREVIEW_MINES_FACTOR })
@@ -213,7 +296,9 @@ export class PreviewLayer {
             ? spec.sightBonusM
             : kind === 'mines'
               ? STRUCTURE_RULES.mines.blastRadiusM
-              : 0;
+              : kind === 'fungicide'
+                ? ((STRUCTURE_RULES as { fungicide?: { radiusM?: number } }).fungicide?.radiusM ?? 0)
+                : 0;
     if (ring > 0) g.circle(cx, cy, ring).stroke({ width: px, color, alpha: PREVIEW_RING_ALPHA });
     if (!ok) this.cross(cx, cy, half * 0.6, px, color);
     // Rotation tick shows the facing of point structures.
@@ -221,6 +306,87 @@ export class PreviewLayer {
       .lineTo(cx + c * half * 1.3, cy + s * half * 1.3)
       .stroke({ width: px * 1.5, color, alpha: PREVIEW_LINE_ALPHA });
     this.setLabel(this.costText(spec.cost, 0, budget, terrainOk), zoom, cx, cy, color);
+  }
+
+  /** Closed wall outline: placed corners plus the cursor, closing edge, free stretches green, blocked red. */
+  private perimeter(sim: SimView, kind: StructureKind, zoom: number): void {
+    const g = this.g;
+    const spec = STRUCTURES[kind];
+    const px = 1 / zoom;
+    const { cursorX: cx, cursorY: cy } = toolDraft;
+    const pts = [...toolDraft.points, cx, cy];
+    const n = pts.length / 2;
+    const w = Math.max(spec.sizeM, STRUCTURE_MIN_PX * px);
+    const edges = n >= 3 ? n : n - 1;
+    for (let e = 0; e < edges; e++) {
+      const ax = pts[e * 2] as number;
+      const ay = pts[e * 2 + 1] as number;
+      const bx = pts[((e + 1) % n) * 2] as number;
+      const by = pts[((e + 1) % n) * 2 + 1] as number;
+      const len = Math.hypot(bx - ax, by - ay);
+      const k = Math.max(1, Math.ceil(len / PREVIEW_SAMPLE_M));
+      for (const pass of [true, false]) {
+        let open = false;
+        for (let i = 0; i <= k; i++) {
+          const x = ax + ((bx - ax) * i) / k;
+          const y = ay + ((by - ay) * i) / k;
+          const ok = placeable(sim.map, x, y);
+          if (ok === pass) {
+            if (!open) {
+              g.moveTo(x, y);
+              open = true;
+            } else g.lineTo(x, y);
+          } else if (open) {
+            g.lineTo(x, y);
+            open = false;
+          }
+        }
+        g.stroke({
+          width: w,
+          color: pass ? palette.preview.ok : palette.preview.bad,
+          alpha: PREVIEW_FILL_ALPHA + PREVIEW_LINE_BOOST,
+        });
+      }
+    }
+    // Corners: the first one is larger, it is where the outline closes.
+    for (let i = 0; i < n - 1; i++)
+      g.circle(pts[i * 2] as number, pts[i * 2 + 1] as number, (i === 0 ? 5 : 3) * px).fill({
+        color: palette.preview.ok,
+        alpha: PREVIEW_LINE_ALPHA,
+      });
+    const corners = n - 1;
+    const q = perimeterQuote(sim, kind, pts);
+    const ok = corners >= PERIMETER_MIN_POINTS && q.lenFree > 0 && !q.lacks;
+    const color = ok ? palette.preview.ok : palette.preview.bad;
+    let text = t('tool.build.cost', { cost: this.money(q.money), length: Math.round(q.lenAll) });
+    if (q.material > 0 && sim.mission) text += ` · ${this.money(q.material)} ${t('res.material')}`;
+    if (corners < PERIMETER_MIN_POINTS)
+      text += `\n${t('tool.wall.points', { n: corners, min: PERIMETER_MIN_POINTS })}`;
+    else if (q.lacks)
+      text += `\n${t('tool.wall.lacks', { resource: t(q.lacks === 'money' ? 'res.money' : 'res.material') })}`;
+    this.setLabel(text, zoom, cx, cy, color);
+  }
+
+  /** Gate: green marker only on an existing wall (snapped, aligned), red otherwise. */
+  private gate(sim: SimView, zoom: number, budget: number): void {
+    const g = this.g;
+    const spec = STRUCTURES.gate;
+    const px = 1 / zoom;
+    const { cursorX: cx, cursorY: cy } = toolDraft;
+    const hit = nearestWall(sim, cx, cy, zoom);
+    if (!hit) {
+      this.cross(cx, cy, 6 * px, px, palette.preview.bad);
+      this.setLabel(t('tool.gate.noWall'), zoom, cx, cy, palette.preview.bad);
+      return;
+    }
+    const ok = budget >= spec.cost;
+    const color = ok ? palette.preview.ok : palette.preview.bad;
+    const c = Math.cos(hit.angle) * (spec.sizeM / 2);
+    const s = Math.sin(hit.angle) * (spec.sizeM / 2);
+    g.moveTo(hit.x - c, hit.y - s)
+      .lineTo(hit.x + c, hit.y + s)
+      .stroke({ width: Math.max(spec.sizeM * 0.6, STRUCTURE_MIN_PX * px), color, alpha: PREVIEW_LINE_ALPHA });
+    this.setLabel(this.costText(spec.cost, 0, budget, true), zoom, hit.x, hit.y, color);
   }
 
   private attack(sim: SimView, zoom: number, nowMs: number): void {

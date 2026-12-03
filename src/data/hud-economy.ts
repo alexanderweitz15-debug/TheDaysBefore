@@ -1,19 +1,13 @@
 // HUD values for the economy windows and the top bar (GDD 6, 14). Display only.
-import type { ResourceId } from '../core/commands';
+import type { ResourceId, SupplyId } from '../core/commands';
 
-/** Budget trend arrow: perMin currently includes one-off purchases (sim), so it is hidden until it is income only. */
-export const SHOW_BUDGET_TREND = true;
-
-export const RESOURCE_ORDER: readonly ResourceId[] = [
-  'budget',
-  'material',
-  'fuel',
-  'ammo',
-  'medicine',
-  'food',
-  'power',
-  'research',
-];
+/** The three player resources (decision 2026-12-03), in bar order. */
+export const RESOURCE_ORDER: readonly ResourceId[] = ['money', 'material', 'personnel'];
+/** Automatic supplies shown only as warnings, in display order. */
+export const SUPPLY_ORDER: readonly SupplyId[] = ['ammo', 'fuel', 'food', 'power', 'medicine', 'research'];
+/** Supply coverage (0..1, 1 = demand met) below which a warning symbol appears / turns critical. */
+export const SUPPLY_WARN = 0.8;
+export const SUPPLY_CRIT = 0.4;
 /** Capacity above this counts as unlimited (no fill percentage, no critical colors). */
 export const UNLIMITED_CAPACITY = 1e6;
 /** Critical values (GDD 14): share of capacity. */

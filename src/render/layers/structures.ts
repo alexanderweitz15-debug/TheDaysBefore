@@ -29,6 +29,11 @@ import { dashed } from './zones';
 
 const DARK = palette.structure.shade;
 
+/** Sprayer radius from sim rules; 0 until the rule exists. */
+function fungicideRadius(): number {
+  return (STRUCTURE_RULES as { fungicide?: { radiusM?: number } }).fungicide?.radiusM ?? 0;
+}
+
 export class StructuresLayer {
   readonly view = new Container();
   private readonly gfx = new Graphics();
@@ -135,6 +140,7 @@ export class StructuresLayer {
     if (st.kind === 'depot') ring(STRUCTURE_RULES.depotRadiusM, palette.friendly.color);
     else if (st.kind === 'charge') ring(STRUCTURE_RULES.charge.blastRadiusM, palette.alert.color);
     else if (st.kind === 'watchtower') ring(spec.sightBonusM, palette.friendly.color);
+    else if (st.kind === 'fungicide') ring(fungicideRadius(), palette.friendly.color);
     else if (st.kind === 'mines') {
       ring(STRUCTURE_RULES.mines.blastRadiusM, palette.alert.color);
       ring(STRUCTURE_RULES.mines.triggerRadiusM, palette.friendly.color);
@@ -296,6 +302,18 @@ export class StructuresLayer {
           const bx = sx * half * c - sy * half * s;
           const by = sx * half * s + sy * half * c;
           g.moveTo(cx + ax, cy + ay).lineTo(cx + bx, cy + by);
+        }
+        g.stroke({ width: px * 1.5, color: DARK });
+        break;
+      }
+      case 'sprayer': {
+        rrect(g, cx, cy, rot, half, half);
+        g.fill({ color: green, alpha }).stroke(outline);
+        g.circle(cx, cy, half * 0.45).fill({ color: DARK, alpha: 0.85 });
+        for (let k = 0; k < 6; k++) {
+          const a = rot + (k * Math.PI) / 3;
+          g.moveTo(cx + Math.cos(a) * half * 0.55, cy + Math.sin(a) * half * 0.55);
+          g.lineTo(cx + Math.cos(a) * half * 1.15, cy + Math.sin(a) * half * 1.15);
         }
         g.stroke({ width: px * 1.5, color: DARK });
         break;

@@ -1,5 +1,6 @@
 // View state shared between renderer and UI: debug overlay mode and camera transform for screen-to-world mapping.
 import { signal } from '@preact/signals';
+import type { RegimentMode, RegimentTypeId } from '../core/commands';
 
 export const OVERLAY_MODES = [
   'off',
@@ -32,9 +33,8 @@ export type ToolName =
   | 'rallyPoint'
   | 'build'
   | 'attackArea'
-  | 'defendLine'
-  | 'holdZone'
-  | 'occupyBuilding';
+  | 'placeRegiment'
+  | 'sealManhole';
 
 /** Active civil tool (keys K, Z, V). Set by the UI, drawn as a preview by the renderer. */
 export const activeTool = signal<ToolName>('none');
@@ -54,8 +54,10 @@ export const toolDraft = {
 /** Structure selected by the player, or null. */
 export const selectedStructure = signal<number | null>(null);
 
-/** City building under the pointer while the occupy tool is armed (map.buildings index), -1 if none. */
-export const orderHover = { buildingId: -1 };
+/** Regiment being placed (tool 'placeRegiment'): type and the mode chosen before placing. */
+export const regimentDraft = signal<{ type: RegimentTypeId; mode: RegimentMode } | null>(null);
+/** Pointer target of the placement tool: building under the pointer (-1 none), world position, placeable. */
+export const placeHover = { buildingId: -1, x: Number.NaN, y: Number.NaN, valid: false };
 
 /** What the build tool (tool 'build') places. */
 export type BuildArm = { kind: 'structure'; structure: string };
@@ -81,3 +83,6 @@ export const repurposeTarget = signal<number | null>(null);
 
 /** Baking progress of the current map, written by the renderer; the loading screen polls it. */
 export const mapBake: { map: object | null; progress: number } = { map: null, progress: 0 };
+
+/** Manhole under the pointer while the seal tool is armed (map.sewer index), -1 if none; plus seals ordered this mission. */
+export const manholeState = { hover: -1, requested: new Set<number>(), version: 0 };

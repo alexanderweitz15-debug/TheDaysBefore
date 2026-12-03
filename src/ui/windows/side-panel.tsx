@@ -5,9 +5,17 @@ import { t } from '../i18n';
 import { type SidePanelId, sidePanel } from '../ui-state';
 import { DecreesWindow } from './decrees-window';
 import { EconomyWindow } from './economy-window';
+import { ExpeditionWindow } from './expedition-window';
 import { PopulationWindow } from './population-window';
+import { ResearchWindow } from './research-window';
 
-export const PANEL_IDS: readonly SidePanelId[] = ['economy', 'population', 'decrees'];
+export const PANEL_IDS: readonly SidePanelId[] = [
+  'economy',
+  'population',
+  'decrees',
+  'research',
+  'expeditions',
+];
 
 export function SidePanel({ sim, commands }: { sim: SimView; commands: CommandSink }) {
   usePoll();
@@ -45,6 +53,8 @@ export function SidePanel({ sim, commands }: { sim: SimView; commands: CommandSi
         {id === 'economy' && <EconomyWindow sim={sim} mission={mission} commands={commands} />}
         {id === 'population' && <PopulationWindow mission={mission} commands={commands} />}
         {id === 'decrees' && <DecreesWindow mission={mission} commands={commands} />}
+        {id === 'research' && <ResearchWindow mission={mission} commands={commands} />}
+        {id === 'expeditions' && <ExpeditionWindow mission={mission} commands={commands} />}
       </div>
     </aside>
   );

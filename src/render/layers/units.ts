@@ -191,6 +191,12 @@ export class UnitsLayer {
         case 'scope':
           box(cx, cy, 0.3, 0.55, 0.12, 0.24);
           break;
+        case 'tank':
+          box(cx, cy, -0.55, -0.1, -0.3, 0.3);
+          break;
+        case 'filter':
+          box(cx, cy, 0.25, 0.4, -0.3, -0.08);
+          break;
         default:
           break;
       }
@@ -291,6 +297,21 @@ function glyph(g: Graphics, type: UnitTypeId, x: number, y: number, w: number, h
     case 'medics':
       g.circle(x, y, h * 0.3);
       g.moveTo(l + w * 0.15, y).lineTo(r - w * 0.15, y);
+      break;
+    case 'incendiary':
+      // Flame: teardrop pointing up.
+      g.moveTo(x, t + h * 0.08)
+        .lineTo(r - w * 0.2, y + h * 0.15)
+        .lineTo(x, b - h * 0.08)
+        .lineTo(l + w * 0.2, y + h * 0.15)
+        .closePath();
+      break;
+    case 'cbrn':
+      // Filter canister: circle with three spokes.
+      g.circle(x, y, h * 0.3);
+      g.moveTo(x, y - h * 0.3).lineTo(x, t + h * 0.08);
+      g.moveTo(x - h * 0.26, y + h * 0.15).lineTo(l + w * 0.14, b - h * 0.12);
+      g.moveTo(x + h * 0.26, y + h * 0.15).lineTo(r - w * 0.14, b - h * 0.12);
       break;
   }
 }

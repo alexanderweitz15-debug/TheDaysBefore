@@ -10,11 +10,18 @@ export class DensitySprite {
   private h = 0;
 
   constructor(
-    private readonly r: number,
-    private readonly g: number,
-    private readonly b: number,
+    private r: number,
+    private g: number,
+    private b: number,
   ) {
     this.view.visible = false;
+  }
+
+  /** Changes the hue; takes effect with the next fill(). */
+  setColor(color: number): void {
+    this.r = (color >> 16) & 255;
+    this.g = (color >> 8) & 255;
+    this.b = color & 255;
   }
 
   /** Ensures a grid of w x h cells, each `cellM` meters wide. */

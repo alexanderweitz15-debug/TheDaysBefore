@@ -1,4 +1,4 @@
-// Lesson 2 "Ruhe vor dem Sturm" (GDD 15): resources, repurposing, population, morale, countdown, warning signs.
+// Lesson 2 "Ruhe vor dem Sturm" (GDD 15): three resources, repurposing, population and conscription, morale, countdown, warning signs.
 import { parseScenario } from '../scenarios/schema';
 import type { Lesson } from './types';
 
@@ -18,7 +18,7 @@ export const LESSON_2: Lesson = {
     patientZeroSite: 'hospital',
     farmDurationS: 240,
     classicStart: false,
-    startResources: { budget: 5000, material: 300, fuel: 150, ammo: 1200, medicine: 80, food: 1200 },
+    startResources: { money: 5000, material: 300, personnel: 50 },
     difficulty: 'easy',
     unlosable: true,
     victory: { kinds: ['eradication'], all: false },
@@ -58,7 +58,7 @@ export const LESSON_2: Lesson = {
     {
       id: 'defend',
       text: 'tutorial.l2.defend',
-      marker: { ui: 'cmd-tab-units' },
+      marker: { ui: 'cmd-tab-regiments' },
       done: { kind: 'phase', phase: 'outbreak' },
     },
     {

@@ -4,6 +4,27 @@ import { menuVisible, settingsOpen, sidePanel } from '../ui-state';
 
 export function installEconomyKeys(): () => void {
   const onKey = (e: KeyboardEvent): void => {
+    const toggle =
+      e.code === keyOf('research') ? 'research' : e.code === keyOf('expeditions') ? 'expeditions' : null;
+    if (
+      toggle &&
+      !e.repeat &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !menuVisible.value &&
+      !settingsOpen.value
+    ) {
+      const el = document.activeElement;
+      if (
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLSelectElement
+      )
+        return;
+      sidePanel.value = sidePanel.value === toggle ? null : toggle;
+      return;
+    }
     if (e.code !== keyOf('population') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const el = document.activeElement;
     if (el instanceof HTMLInputElement && el.type !== 'range') return;

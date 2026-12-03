@@ -21,18 +21,26 @@ interface Box {
   oy: number;
 }
 
+/** Roof shift of building i as drawn (ox right, oy up as negative); zero when flat. */
+export function roofShift(map: CityMapData, i: number, three: boolean): { ox: number; oy: number } {
+  const off = three
+    ? Math.min(ROOF_OFFSET_MAX_M, (map.buildings.floors[i] as number) * ROOF_OFFSET_PER_FLOOR_M)
+    : 0;
+  return { ox: off * SHEAR, oy: -off };
+}
+
 function box(map: CityMapData, i: number, three: boolean): Box {
   const b = map.buildings;
   const cs = map.cellSizeM;
-  const off = three ? Math.min(ROOF_OFFSET_MAX_M, (b.floors[i] as number) * ROOF_OFFSET_PER_FLOOR_M) : 0;
+  const { ox, oy } = roofShift(map, i, three);
   return {
     i,
     x: (b.x[i] as number) * cs,
     y: (b.y[i] as number) * cs,
     w: (b.w[i] as number) * cs,
     h: (b.h[i] as number) * cs,
-    ox: off * SHEAR,
-    oy: -off,
+    ox,
+    oy,
   };
 }
 

@@ -10,15 +10,16 @@ import { PreviewLayer } from './layers/build-preview';
 import { CorpseLayer } from './layers/corpses';
 import { EconomyLayer } from './layers/economy-marks';
 import { FxLayer } from './layers/fx';
+import { ManholeLayer } from './layers/manholes';
 import { MapLayer } from './layers/map-layer';
-import { OrdersLayer } from './layers/orders';
 import { OverlayLayer } from './layers/overlay';
 import { ProjectilesLayer } from './layers/projectiles';
+import { RegimentsLayer } from './layers/regiments';
 import { StructuresLayer } from './layers/structures';
 import { UnitsLayer } from './layers/units';
 import { ZonesLayer } from './layers/zones';
 import { palette } from './palette';
-import { mapBake, overlayMode, repurposeTarget, selectedStructure } from './view-state';
+import { activeTool, mapBake, overlayMode, repurposeTarget, selectedStructure } from './view-state';
 
 export const createRenderer: CreateRenderer = async (host, sim) => {
   const app = new Application();
@@ -37,13 +38,14 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
   const overlay = new OverlayLayer();
   const corpses = new CorpseLayer(app.renderer);
   const zones = new ZonesLayer();
-  const orders = new OrdersLayer();
+  const regimentsLayer = new RegimentsLayer();
   const structures = new StructuresLayer();
   const units = new UnitsLayer();
   const projectiles = new ProjectilesLayer();
   const fx = new FxLayer(app.renderer);
   const preview = new PreviewLayer();
   const economy = new EconomyLayer();
+  const manholes = new ManholeLayer();
   world.addChild(
     mapLayer.view,
     corpses.view,
@@ -56,8 +58,9 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
     units.view,
     projectiles.view,
     fx.view,
-    orders.view,
+    regimentsLayer.view,
     economy.view,
+    manholes.view,
     preview.view,
     overlay.view,
   );
@@ -93,7 +96,8 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
     mapLayer.setMap(m);
     overlay.setMap(m);
     economy.setMap(m);
-    orders.setMap(m);
+    regimentsLayer.setMap(m);
+    manholes.setMap(m);
     mapBake.map = m;
     mapBake.progress = 0;
   });
@@ -115,8 +119,14 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
     projectiles.update(alpha, camera.zoom);
     if (fx.update(ticker.deltaMS, camera.zoom, now)) camera.apply();
     economy.update(sim.mission, repurposeTarget.peek(), camera.zoom);
+    manholes.update(
+      camera.zoom,
+      activeTool.peek() === 'sealManhole',
+      settings.patternMode.peek(),
+      sim.mission?.sewer,
+    );
     preview.update(sim, camera.zoom, now);
-    orders.update(sim.orders, sim.garrisons, camera.zoom);
+    regimentsLayer.update(sim.mission?.regiments ?? [], camera.zoom);
     overlay.update(overlayMode.peek(), sim.debugField, camera.zoom);
   });
 

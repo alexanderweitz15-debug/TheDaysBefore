@@ -1,4 +1,8 @@
 // German texts: source of all i18n keys. English must provide exactly the same keys (see en.ts).
+import { CODEX_DE } from './codex-de';
+import { M5C_DE } from './m5c-de';
+import { M6_DE } from './m6-de';
+
 export const de = {
   'app.title': 'SPERRZONE',
   'menu.title': 'Hauptmenü',
@@ -96,12 +100,10 @@ export const de = {
   'hud.speed.4': '4x',
   'hud.speed.tip': 'Spieltempo. Leertaste pausiert, Plus und Minus ändern das Tempo.',
   'cmd.bar': 'Befehlsleiste',
-  'cmd.tab.units': 'Einheiten',
   'cmd.tab.defense': 'Verteidigung',
   'cmd.tab.civil': 'Zivil',
   'cmd.cost': 'Kosten',
   'cmd.costPerM': '{cost} pro m',
-  'cmd.noBudget': 'Zu wenig Budget',
   'cmd.corridor': 'Korridor',
   'cmd.safeZone': 'Schutzzone',
   'cmd.rallyPoint': 'Sammelpunkt',
@@ -115,6 +117,8 @@ export const de = {
   'unit.riotPolice.short': 'Polizei',
   'unit.riotPolice': 'Bereitschaftspolizei',
   'unit.medics': 'Sanitäter',
+  'unit.incendiary': 'Feuertrupp',
+  'unit.cbrn': 'ABC-Abwehr',
   'structure.barricade': 'Barrikade',
   'structure.wall': 'Mauer',
   'structure.gate': 'Tor',
@@ -123,6 +127,7 @@ export const de = {
   'structure.charge': 'Sprengladung',
   'structure.watchtower': 'Wachturm',
   'structure.depot': 'Depot',
+  'structure.fungicide': 'Fungizid-Anlage',
   'structure.state.building': 'Im Bau',
   'structure.state.done': 'Fertig',
   'structure.state.destroyed': 'Zerstört',
@@ -278,65 +283,15 @@ export const de = {
   'hud.capacity': 'Lager {value}',
   'hud.critical': 'Kritisch',
   'hud.low': 'Niedrig',
-  'key.tabOrders': 'Reiter Aufträge',
-  'cmd.tab.orders': 'Aufträge',
-  'cmd.order.defendLine': 'Linie verteidigen',
-  'cmd.order.holdZone': 'Zone halten',
-  'cmd.order.occupyBuilding': 'Gebäude besetzen',
-  'cmd.order.defendLine.how': 'Ziehen',
-  'cmd.order.holdZone.how': 'Aufziehen',
-  'cmd.order.occupyBuilding.how': 'Anklicken',
-  'cmd.order.tip': 'Die Trupps kommen aus der Reserve und verteilen sich selbst. Verluste werden ersetzt.',
-  'cmd.reserve': 'Reserve {count}',
-  'cmd.buy.tip': 'Kauft einen Trupp in die Reserve am Hauptquartier. Umschalt kauft {count}.',
   'cmd.fireSupport': 'Mörserfeuer (G)',
   'cmd.fireSupport.how': 'Ziel anklicken',
-  'tool.defendLine': 'Linie verteidigen: Linie mit gedrückter Maustaste ziehen, Esc bricht ab.',
-  'tool.holdZone': 'Zone halten: Bereich mit gedrückter Maustaste aufziehen, Esc bricht ab.',
-  'tool.occupyBuilding': 'Gebäude besetzen: ein Gebäude anklicken, Esc bricht ab.',
-  'orders.strength': 'Stärke aus der Reserve',
-  'orders.stance': 'Haltung',
-  'orders.cancel': 'Abbrechen',
-  'orders.noReserve': 'Die Reserve ist leer. Kaufe zuerst Einheiten.',
-  'orders.noSquads': 'Wähle mindestens einen Trupp.',
   'orders.inReserve': '{count} in Reserve',
-  'orders.building.info': '{floors} Stockwerke, Platz für etwa {squads} Trupps',
-  'orders.building.none': 'Fahre über ein Gebäude.',
   'orders.less': 'Weniger',
   'orders.more': 'Mehr',
-  'orders.title': 'Aufträge',
-  'orders.empty': 'Keine Aufträge. Reiter Aufträge in der Befehlsleiste.',
-  'orders.status.pending': 'wartet',
-  'orders.status.active': 'aktiv',
-  'orders.status.failing': 'wankt',
-  'orders.status.lost': 'verloren',
-  'orders.assigned': '{assigned} von {requested} Trupps',
-  'orders.dissolve': 'Auflösen',
-  'orders.jump': 'Zum Auftrag springen',
-  'orders.reserve': 'Reserve',
-  'orders.returning': '{count} auf dem Rückweg',
-  'orders.fold': 'Auftragsliste ein- und ausklappen',
   'hud.situation': 'Lage',
   'hud.elapsed': 'Einsatzzeit',
   'hud.elapsed.tip': 'Zeit seit Beginn der Mission.',
   'cmd.windows': 'Fenster',
-  'res.budget': 'Budget',
-  'res.budget.tip': 'Quellen: Steuern, Industrie, Hafen. Verbrauch: Bau, Einheiten, Erlasse.',
-  'res.material': 'Material',
-  'res.material.tip': 'Quellen: Stahlwerk, Schrottplatz, Abriss. Verbrauch: Mauern, Türme, Fahrzeuge.',
-  'res.fuel': 'Treibstoff',
-  'res.fuel.tip': 'Quellen: Raffinerie, Tanklager. Verbrauch: Fahrzeuge, Generatoren.',
-  'res.ammo': 'Munition',
-  'res.ammo.tip': 'Quelle: Munitionsfabrik. Verbrauch: alle Waffen.',
-  'res.medicine': 'Medizin',
-  'res.medicine.tip': 'Quellen: Krankenhaus, Pharmawerk. Verbrauch: Heilung, Impfung.',
-  'res.food': 'Nahrung',
-  'res.food.tip': 'Quellen: Höfe, Märkte. Verbrauch: Bevölkerung. Mangel senkt die Moral.',
-  'res.power': 'Strom',
-  'res.power.tip':
-    'Quellen: Kraftwerk, Generatoren. Verbrauch: Fabriken, Labore. Negativ heißt Unterversorgung.',
-  'res.research': 'Forschung',
-  'res.research.tip': 'Quellen: Labore, Universität. Verbrauch: Forschung.',
   'win.economy': 'Wirtschaft',
   'win.population': 'Bevölkerung',
   'win.decrees': 'Erlasse',
@@ -398,7 +353,6 @@ export const de = {
   'pop.workers': 'Arbeiter',
   'pop.workers.tip': 'Produktion in Wirtschaftsgebäuden.',
   'pop.conscripts': 'Wehrpflichtige',
-  'pop.conscripts.tip': 'Miliz, schnell und schwach. Senkt Steuern und Moral.',
   'pop.helpers': 'Helfer',
   'pop.helpers.tip': 'Bautempo, Sanitäter, Dekontamination.',
   'pop.free': 'Freie',
@@ -610,18 +564,17 @@ export const de = {
   'tutorial.l1.goal': '200 Zivilisten in die Schutzzone bringen.',
   'tutorial.l1.camera':
     'Ausbilder hier. Bewege die Kamera mit W, A, S, D und zoome mit dem Mausrad. Die Minikarte unten rechts zeigt, wo du bist.',
-  'tutorial.l1.placeUnit':
-    'Kaufe in der Befehlsleiste Infanterie. Der Trupp wartet in der Reserve am Hauptquartier.',
-  'tutorial.l1.stance':
-    'Klicke in der Auftragsliste links auf die Haltung des Auftrags, um sie zu wechseln. Halten bleibt stehen, Angriff rückt vor.',
-  'tutorial.l1.tabOrders':
-    'Öffne den Reiter Aufträge. Du steuerst keine einzelnen Trupps, du gibst Aufträge.',
-  'tutorial.l1.defendLine':
-    'Wähle Linie verteidigen und ziehe eine Linie über die Straße. Die Trupps aus der Reserve verteilen sich selbst.',
+  'tutorial.l1.tabRegiments': 'Öffne den Reiter Regimenter. Du steuerst keine Trupps, du kaufst Regimenter.',
+  'tutorial.l1.placeRegiment':
+    'Wähle die Garnison und klicke ein Gebäude an. Das Regiment zieht ein und hält es, kostet Geld, Material und Personal.',
+  'tutorial.l1.seekDestroy':
+    'Schalte in der Regimentsliste auf Suchen & Vernichten. Das Regiment verlässt das Gebäude und jagt, Halten bleibt drin.',
+  'tutorial.l1.upgrade':
+    'Baue das Regiment in der Liste aus, bis Stufe 4. Mehr Trupps, mehr Kosten, keine Wunder.',
   'tutorial.l1.wall':
-    'Wähle im Reiter Verteidigung die Mauer und ziehe sie mit gedrückter Maustaste quer über eine Straße. Pioniere bauen sie, Zombies kommen nicht hindurch.',
+    'Wähle im Reiter Verteidigung die Mauer und setze mindestens vier Punkte um das Gebiet. Doppelklick schließt den Umriss, Pioniere bauen ihn.',
   'tutorial.l1.gate':
-    'Wähle das Tor und klicke auf die fertige Mauer. An dieser Stelle können Zivilisten hindurch.',
+    'Wähle Tor setzen und klicke auf die Mauer. Nur dort kommen Zivilisten durch, Zombies zählen sich nicht dazu.',
   'tutorial.l1.safeZone':
     'Wähle im Reiter Zivil die Schutzzone und ziehe sie auf der Seite der Mauer auf, von der keine Zombies kommen. Dort sammeln sich die Geretteten.',
   'tutorial.l1.pause':
@@ -632,16 +585,17 @@ export const de = {
   'tutorial.l2.title': 'Lektion 2: Ruhe vor dem Sturm',
   'tutorial.l2.goal': 'Wirtschaft aufbauen, dann einen kleinen Ausbruch abwehren.',
   'tutorial.l2.resources':
-    'Öffne das Wirtschaftsfenster mit dem Symbol rechts neben den Reitern. Oben links stehen die Ressourcen, rot heißt knapp.',
+    'Öffne das Wirtschaftsfenster: Geld, Material, Personal, mehr zählt nicht. Munition und Nachschub laufen von selbst.',
   'tutorial.l2.repurpose':
     'Klicke im Wirtschaftsfenster ein Stadtgebäude auf der Karte an und widme es um. Ein Lager gibt es nur bei Gebäuden im Hafenviertel.',
   'tutorial.l2.population':
-    'Öffne die Bevölkerung (Taste P) und schiebe den Regler für Arbeiter. Wer arbeitet, hungert nicht.',
+    'Öffne die Bevölkerung (Taste P) und gib Wehrpflichtige frei. Daraus wird Personal, die Moral zahlt dafür.',
   'tutorial.l2.morale':
     'Schlechte Stimmung kostet Arbeitskraft. Öffne die Erlasse mit dem Symbol rechts neben der Bevölkerung.',
   'tutorial.l2.countdown':
     'Beobachte den Countdown und stelle das Tempo auf 2x. Warnzeichen kündigen den Ausbruch an.',
-  'tutorial.l2.defend': 'Kaufe Einheiten, gib Aufträge und baue Verteidigung, bevor der Countdown abläuft.',
+  'tutorial.l2.defend':
+    'Kaufe Regimenter und setze sie auf Gebäude, bevor der Countdown abläuft. Mehr Personal gibt es nur über die Wehrpflicht.',
   'tutorial.l2.repel': 'Wehre den Ausbruch ab. Die Ziele zeigen, wie weit du bist.',
   'tutorial.l3.title': 'Lektion 3: Lärm und Licht',
   'tutorial.l4.title': 'Lektion 4: Der Erreger lernt',
@@ -683,6 +637,9 @@ export const de = {
   'key.toolSafeZone': 'Werkzeug Schutzzone',
   'key.toolRally': 'Werkzeug Sammelpunkt',
   'key.population': 'Bevölkerung und Erlasse',
+  ...CODEX_DE,
+  ...M5C_DE,
+  ...M6_DE,
 } as const;
 
 export type MessageKey = keyof typeof de;

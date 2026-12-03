@@ -34,7 +34,7 @@ export function makeSkirmish(seed: number): ScenarioDef {
     patientZeroSite: 'random',
     farmDurationS: FARM_S,
     classicStart: false,
-    startResources: { budget: 4000, material: 300, fuel: 150, ammo: 1000, medicine: 80, food: 1000 },
+    startResources: { money: 4000, material: 300, personnel: 60 },
     difficulty: 'normal',
     victory: { kinds: ['eradication', 'hold', 'evacuation'], all: false },
     holdUntilS: 600,

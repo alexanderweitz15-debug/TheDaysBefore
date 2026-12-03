@@ -4,7 +4,7 @@ import type { PathogenFamily, ResourceId } from '../../core/commands';
 import { KEY_SITES } from '../../core/types/map';
 import type { ScenarioDef } from '../../core/types/mission';
 
-const RESOURCES = ['budget', 'material', 'fuel', 'ammo', 'medicine', 'food', 'power', 'research'] as const;
+const RESOURCES = ['money', 'material', 'personnel'] as const;
 const FAMILIES = ['viral', 'bacterial', 'fungal', 'parasitic', 'chemical', 'nanotech'] as const;
 const VICTORY = ['eradication', 'evacuation', 'hold', 'containment'] as const;
 

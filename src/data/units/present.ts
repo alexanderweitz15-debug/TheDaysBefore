@@ -59,6 +59,8 @@ export const UNIT_TYPE_ORDER: readonly UnitTypeId[] = [
   'riotPolice',
   'medics',
   'militia',
+  'incendiary',
+  'cbrn',
 ];
 
 const base = {
@@ -173,6 +175,35 @@ export const UNITS: Record<UnitTypeId, UnitSpec> = {
     ammo: 0,
     shotNoise: 0,
     canHeal: true,
+  },
+  // GDD 9 Referenzwerte: Brandmunitions-Trupp 3 / 110 / 15 m / 200 Fläche / 500; burns corpses and mycelium.
+  incendiary: {
+    ...base,
+    size: 3,
+    hpPerMember: 110,
+    rangeM: 15,
+    dps: 200,
+    areaRadiusM: 4,
+    damageType: 'fire',
+    hitDamage: 60,
+    cost: 500,
+    speedMps: 1.4,
+    ammo: 120,
+    shotNoise: 20,
+  },
+  // GDD 9: ABC-Abwehr 4 / 100 / 10 m / keiner / 400; removes spores and toxins, runs checkpoints.
+  cbrn: {
+    ...base,
+    size: 4,
+    hpPerMember: 100,
+    rangeM: 10,
+    dps: 0,
+    damageType: 'gas',
+    hitDamage: 0,
+    cost: 400,
+    speedMps: 1.4,
+    ammo: 0,
+    shotNoise: 0,
   },
   // GDD 9: Miliz 10 x 80 HP, 30 m, 30 dps, 80 + 10 conscripts, morale-sensitive. Raised from conscripts, not bought.
   militia: {
@@ -308,4 +339,18 @@ export const ECONOMY_M3 = {
   startBudget: 8_000,
   /** Ammo resupply per second within a depot radius, in fraction of max ammo. */
   depotResupplyPerS: 0.05,
+} as const;
+
+/** Environment work of special squads (GDD 9 Brandmunitions-Trupp, ABC-Abwehr). */
+export const UNIT_ENVIRONMENT = {
+  /** CBRN squads remove spores, gas and contaminated ground within cleanRadiusM (levels per second). */
+  cbrnCleanRadiusM: 12,
+  cbrnCleanPerS: 80,
+  /** CBRN squads near the waterworks decontaminate the water. */
+  cbrnWaterRadiusM: 40,
+  cbrnWaterCleanPerS: 0.03,
+  /** Squad types with gas masks (immune to gas damage and gas infection). */
+  gasMasks: ['cbrn'] as readonly UnitTypeId[],
+  /** Medics collect pathogen samples within this radius (GDD 6). */
+  sampleRadiusM: 20,
 } as const;

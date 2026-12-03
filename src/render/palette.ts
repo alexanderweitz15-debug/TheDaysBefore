@@ -130,6 +130,7 @@ export const palette = {
     failing: sem(0xe5323c, 'exclamation'),
     lost: sem(0x6b7785, 'mesh'),
     draft: sem(0xffb347, 'double-line'),
+    hunt: sem(0xe08a2e, 'hatch'),
   },
   /** Debrief heatmaps and time-lapse; each map has its own tab and a text label, so hue is never the only cue. */
   debrief: {
@@ -137,6 +138,12 @@ export const palette = {
     losses: 0xe5323c,
     collateral: 0xffb347,
     line: 0x6fa3d9,
+  },
+  /** Sewer manholes: brass ring when open, filled with a cross when a seal is ordered, amber pick focus. */
+  sewer: {
+    open: sem(0xb59a6a, 'ring'),
+    sealed: sem(0x6b7785, 'filled'),
+    pick: sem(0xffb347, 'double-line'),
   },
   overlay: {
     flow: 0x6fa3d9,

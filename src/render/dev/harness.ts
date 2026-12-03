@@ -1,28 +1,147 @@
 // Dev harness: renders the fixture city with a fake SimView. Open /src/render/dev/harness.html with `pnpm dev`.
+import type { Command } from '../../core/commands';
 import type { SimView } from '../../core/types/app';
 import type { StructureView, UnitView } from '../../core/types/combat';
 import type { CityMapData } from '../../core/types/map';
-import type { ScenarioDef } from '../../core/types/mission';
+import type { MissionView, ScenarioDef } from '../../core/types/mission';
 import { writeSnapshotHeader } from '../../core/types/snapshot';
 import type { ZoneView } from '../../core/types/zones';
+import { ZOMBIE_TYPES } from '../../core/types/zones';
 import { mountUi } from '../../ui/app';
-import { activeScenario, commandTab, menuVisible, orderDraft } from '../../ui/ui-state';
+import { activeScenario, commandTab, menuVisible } from '../../ui/ui-state';
 import { createRenderer } from '../renderer';
-import { activeTool, buildArm, jumpCamera, selectedStructure, toolDraft } from '../view-state';
+import { activeTool, buildArm, jumpCamera, regimentDraft, selectedStructure, toolDraft } from '../view-state';
 import { fixtureMap } from './fixture-map';
+
+const res = (amount: number) => ({ amount, capacity: 9999, perMin: 0 });
+/** ?mission=1: a mission view with research, expeditions, mutation and codex data for the M6 windows. */
+function fakeMission(): MissionView {
+  return {
+    phase: 'farm',
+    countdownTicks: 3000,
+    classicStart: false,
+    outbreakPressure: 0.2,
+    resources: {
+      money: res(4000),
+      material: res(300),
+      personnel: res(40),
+    },
+    supply: { ammo: 0.9, fuel: 0.6, food: 0.3, power: 1, medicine: 1, research: 1 },
+    regiments: [],
+    buildings: [],
+    population: { total: 1000, workers: 300, conscripts: 100, helpers: 100, free: 500 },
+    morale: 70,
+    moraleFactors: [],
+    activeDecrees: [],
+    warnings: [],
+    objectives: [],
+    score: { lines: [], multiplier: 1, total: 0, medal: 'none' },
+    outcome: null,
+    research: {
+      projects: [
+        {
+          id: 'genomeSequencing',
+          branch: 'pathogen',
+          cost: 40,
+          durationS: 90,
+          requires: [],
+          needsSample: null,
+          state: 'done',
+          progress: 1,
+        },
+        {
+          id: 'fireAmmo',
+          branch: 'pathogen',
+          cost: 40,
+          durationS: 90,
+          requires: [],
+          needsSample: null,
+          state: 'running',
+          progress: 0.4,
+        },
+        {
+          id: 'vaccineAnalysis',
+          branch: 'pathogen',
+          cost: 40,
+          durationS: 90,
+          requires: [],
+          needsSample: null,
+          state: 'available',
+          progress: 0,
+        },
+        {
+          id: 'wallUpgrade',
+          branch: 'pathogen',
+          cost: 40,
+          durationS: 90,
+          requires: [],
+          needsSample: null,
+          state: 'locked',
+          progress: 0,
+        },
+      ],
+      queue: ['vaccineAnalysis'],
+      samples: { fungal: 3, viral: 1 },
+      vaccineStage: 1,
+      vaccineEfficacy: 0.7,
+      vaccinatedShare: 0.15,
+    },
+    expeditions: [
+      {
+        id: 1,
+        targetId: 'village',
+        regimentId: 1,
+        progress: 0.5,
+        status: 'event',
+        risk: 0.4,
+        card: { key: 'card.church', choices: ['card.church.again', 'card.church.leave'] },
+        result: null,
+      },
+    ],
+    mutation: {
+      active: [{ id: 'keratinized', tick: 100 }],
+      pressure: {
+        keratinized: 1,
+        fireSkin: 0.8,
+        pressureProof: 0.3,
+        filterLung: 0,
+        insulated: 0,
+        mineSense: 0,
+        climber: 0,
+        swarmSense: 0,
+      },
+      exposure: {
+        smallArms: 0.6,
+        heavyArms: 0,
+        explosive: 0.1,
+        fire: 0.3,
+        gas: 0,
+        electric: 0,
+        melee: 0,
+        crush: 0,
+      },
+      maxActive: 3,
+    },
+    expeditionTargets: [
+      { id: 'village', x: 0.2, y: 0.3, durationS: 120, risk: 0.3, cost: {}, available: true },
+    ],
+    sewer: { sealed: [1], sealing: [2], infested: [] },
+    codex: { unlocked: ['sporeCarrier', 'fungal'] },
+  };
+}
 
 const map = fixtureMap(250);
 const w = map.widthCells * map.cellSizeM;
 const q = new URLSearchParams(location.search);
 const zc = Number(q.get('z') ?? 3000);
 const cc = 800;
-const buf = new ArrayBuffer(16 * 4 + (zc + cc + 400 + 8 + 12 + 7) * 13 + 8 * 16 + 64);
+const buf = new ArrayBuffer(16 * 4 + (zc + cc + 400 + 8 + 12 + 9) * 13 + 8 * 16 + 64);
 const snap = writeSnapshotHeader(
   buf,
   1,
   w,
   w,
-  { zombies: zc, civilians: cc, corpses: 400, units: 7, projectiles: 12 },
+  { zombies: zc, civilians: cc, corpses: 400, units: 9, projectiles: 12 },
   8,
 );
 for (let i = 0; i < zc; i++) {
@@ -38,12 +157,14 @@ for (let i = 0; i < cc; i++) {
 for (let i = 0; i < zc; i++)
   snap.zombies.kind[i] = i % 50 === 0 ? 1 : i % 97 === 0 ? 2 : i % 400 === 0 ? 3 : 0;
 snap.zombies.kind[0] = 4;
+// ?types=1 shows every zombie type and corpse family side by side.
+if (q.get('types')) for (let i = 0; i < zc; i++) snap.zombies.kind[i] = i % ZOMBIE_TYPES.length;
 for (let i = 0; i < cc; i++) snap.civilians.kind[i] = i % 9 === 0 ? 3 : i % 13 === 0 ? 6 : 1;
 for (let i = 0; i < 400; i++) {
   snap.corpses.ids[i] = i;
   snap.corpses.pos[i * 2] = 650 + ((i * 41) % 500);
   snap.corpses.pos[i * 2 + 1] = 520 + ((i * 29) % 300);
-  snap.corpses.kind[i] = 0;
+  snap.corpses.kind[i] = q.get('types') ? i % 6 : 0;
 }
 const unitTypes = [
   'infantry',
@@ -53,8 +174,10 @@ const unitTypes = [
   'engineers',
   'riotPolice',
   'medics',
+  'incendiary',
+  'cbrn',
 ] as const;
-for (let i = 0; i < 7; i++) {
+for (let i = 0; i < 9; i++) {
   snap.units.ids[i] = i;
   snap.units.pos[i * 2] = 900 + i * 10;
   snap.units.pos[i * 2 + 1] = 500;
@@ -63,9 +186,9 @@ for (let i = 0; i < 7; i++) {
 const units: UnitView[] = unitTypes.map((type, i) => ({
   id: i,
   type,
-  members: [8, 6, 2, 3, 4, 6, 2][i] as number,
-  hp: [1, 0.6, 0.2, 0.08, 1, 0.9, 1][i] as number,
-  ammo: [0.9, 0.4, 1, 0.2, 1, 1, 1][i] as number,
+  members: [8, 6, 2, 3, 4, 6, 2, 3, 4][i] as number,
+  hp: [1, 0.6, 0.2, 0.08, 1, 0.9, 1, 1, 1][i] as number,
+  ammo: [0.9, 0.4, 1, 0.2, 1, 1, 1, 0.7, 1][i] as number,
   stance: 'hold',
   fireMode: 'free',
   target: i === 1 ? [960, 500] : null,
@@ -126,63 +249,10 @@ const zones: ZoneView[] = [
   { id: 4, kind: 'rallyPoint', shape: [1200, 900], capacity: 80, occupants: 5, breached: false },
 ];
 const listeners: ((s: typeof snap) => void)[] = [];
-const withOrders = q.has('orders');
 const sim: SimView = {
-  orders: withOrders
-    ? [
-        {
-          id: 1,
-          kind: 'defendLine',
-          shape: [800, 700, 1100, 640],
-          buildingId: -1,
-          requested: { infantry: 3, mgTeam: 1 },
-          assigned: [1, 2, 3],
-          inPosition: 2,
-          stance: 'hold',
-          status: 'active',
-        },
-        {
-          id: 2,
-          kind: 'holdZone',
-          shape: [1200, 800, 1450, 950],
-          buildingId: -1,
-          requested: { infantry: 2 },
-          assigned: [],
-          inPosition: 0,
-          stance: 'hold',
-          status: 'pending',
-        },
-        {
-          id: 3,
-          kind: 'occupyBuilding',
-          shape: [900, 900],
-          buildingId: 5,
-          requested: { infantry: 1 },
-          assigned: [4],
-          inPosition: 1,
-          stance: 'hold',
-          status: 'active',
-        },
-        {
-          id: 4,
-          kind: 'occupyBuilding',
-          shape: [900, 900],
-          buildingId: 9,
-          requested: { infantry: 1 },
-          assigned: [5],
-          inPosition: 1,
-          stance: 'hold',
-          status: 'failing',
-        },
-      ]
-    : [],
-  reserve: withOrders ? { idle: { infantry: 2, sniperTeam: 1 }, returning: 1 } : { idle: {}, returning: 0 },
-  garrisons: withOrders
-    ? [
-        { buildingId: 5, unitIds: [4], integrity: 0.8 },
-        { buildingId: 9, unitIds: [5], integrity: 0.2 },
-      ]
-    : [],
+  orders: [],
+  reserve: { idle: { infantry: 2, sniperTeam: 1 }, returning: 0 },
+  garrisons: [],
   prev: null,
   curr: snap,
   alpha: () => 1,
@@ -229,14 +299,51 @@ const sim: SimView = {
   },
   debugField: null,
   requestDebugField: () => undefined,
-  mission: null,
+  mission: q.has('mission') || q.has('regs') ? fakeMission() : null,
   debrief: null,
   onDebrief: () => () => undefined,
 };
 const renderer = await createRenderer(document.getElementById('map') as HTMLElement, sim);
 mountUi(document.getElementById('ui') as HTMLElement, {
   sim,
-  commands: { submit: () => undefined },
+  commands: {
+    submit: (cmd) => {
+      const c = cmd as Extract<
+        Command,
+        { type: 'PlaceRegiment' | 'SetRegimentMode' | 'UpgradeRegiment' | 'DisbandRegiment' }
+      >;
+      // Harness: regiment commands change the fake mission so the UI can be exercised.
+      const regs = sim.mission?.regiments;
+      if (!regs) return;
+      if (c.type === 'PlaceRegiment') {
+        const t = c.payload.target;
+        regs.push({
+          id: regs.length + 1,
+          type: c.payload.regimentType,
+          level: 1,
+          mode: c.payload.mode,
+          post:
+            'buildingId' in t ? { buildingId: t.buildingId, x: 0, y: 0 } : { buildingId: -1, x: t.x, y: t.y },
+          unitIds: [],
+          strength: 1,
+          status: c.payload.mode === 'hold' ? 'holding' : 'hunting',
+          kills: 0,
+        });
+      } else if (c.type === 'SetRegimentMode') {
+        const r = regs.find((x) => x.id === c.payload.regimentId);
+        if (r) {
+          r.mode = c.payload.mode;
+          r.status = r.mode === 'hold' ? 'holding' : 'hunting';
+        }
+      } else if (c.type === 'UpgradeRegiment') {
+        const r = regs.find((x) => x.id === c.payload.regimentId);
+        if (r) r.level = Math.min(4, r.level + 1);
+      } else if (c.type === 'DisbandRegiment') {
+        const i = regs.findIndex((x) => x.id === c.payload.regimentId);
+        if (i >= 0) regs.splice(i, 1);
+      }
+    },
+  },
   session: {
     restart: () => undefined,
     save: () => Promise.reject(new Error('harness')),
@@ -249,19 +356,15 @@ mountUi(document.getElementById('ui') as HTMLElement, {
 
 menuVisible.value = false;
 if (q.has('hud')) activeScenario.value = {} as ScenarioDef;
-if (q.has('tab')) commandTab.value = q.get('tab') as 'orders';
+if (q.has('tab')) commandTab.value = q.get('tab') as 'regiments';
 // Scenario from the URL: ?zoom=4&cx=920&cy=520&sel=13&tool=attack|wall|mine&fx=1
 const zoom = Number(q.get('zoom') ?? 0);
 if (zoom > 0) jumpCamera(Number(q.get('cx') ?? 920), Number(q.get('cy') ?? 520), zoom);
 if (q.has('sel')) selectedStructure.value = Number(q.get('sel'));
 const tool = q.get('tool');
-if (tool === 'order') {
-  orderDraft.value = { kind: 'defendLine', squads: { infantry: 1 }, stance: 'hold' };
-  activeTool.value = 'defendLine';
-  toolDraft.startX = 700;
-  toolDraft.startY = 500;
-  toolDraft.cursorX = 1000;
-  toolDraft.cursorY = 560;
+if (tool === 'regiment') {
+  regimentDraft.value = { type: 'garrison', mode: 'seekDestroy' };
+  activeTool.value = 'placeRegiment';
 } else if (tool === 'attack') {
   activeTool.value = 'attackArea';
   toolDraft.cursorX = 960;
@@ -283,7 +386,7 @@ if (q.get('fx') === '1') {
       tick++,
       w,
       w,
-      { zombies: zc, civilians: cc, corpses: 400, units: 7, projectiles: 12 },
+      { zombies: zc, civilians: cc, corpses: 400, units: 9, projectiles: 12 },
       8,
     );
     const ev: number[][] = [

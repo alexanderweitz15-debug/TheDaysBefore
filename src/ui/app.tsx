@@ -12,11 +12,11 @@ import { CommandBar } from './hud/command-bar';
 import { ContextPanel } from './hud/context-panel';
 import { DebugPanel } from './hud/debug-panel';
 import { Minimap } from './hud/minimap';
-import { OrderDialog } from './hud/order-dialog';
-import { OrderList } from './hud/order-list';
 import { LoadingHint, OverlayBadge } from './hud/overlay-status';
 import { PauseBanner } from './hud/pause-banner';
 import { PerfOverlay } from './hud/perf-overlay';
+import { RegimentDialog } from './hud/regiment-dialog';
+import { RegimentList } from './hud/regiment-list';
 import { Situation } from './hud/situation';
 import { ToolHint } from './hud/status-hud';
 import { TopBar } from './hud/top-bar';
@@ -37,15 +37,18 @@ import '@fontsource/inter/latin-500.css';
 import '@fontsource/inter/latin-600.css';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import './styles.css';
+import { Codex } from './screens/codex';
 import { installAttackTool } from './tools/attack-tool';
 import { installBuildTool } from './tools/build-tool';
 import { installGameKeys } from './tools/game-keys';
-import { installOrderTool } from './tools/order-tool';
+import { installManholeTool } from './tools/manhole-tool';
+import { installRegimentTool } from './tools/regiment-tool';
 import { installSelectTool } from './tools/select-tool';
 import { cancelTool, installZoneTools } from './tools/zone-tools';
 import {
   activeScenario,
   briefingOpen,
+  codexOpen,
   confirmAction,
   debriefData,
   debriefOpen,
@@ -58,6 +61,7 @@ import {
   sidePanel,
   spawnArmed,
 } from './ui-state';
+import { ExpeditionCards } from './windows/expedition-window';
 
 function App({ deps: rawDeps }: { deps: UiDeps }) {
   const deps = useMemo(() => ({ ...rawDeps, commands: tapCommands(rawDeps.commands) }), [rawDeps]);
@@ -73,7 +77,8 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
       if (briefingOpen.value) {
         briefingOpen.value = false;
         menuVisible.value = true;
-      } else if (sidePanel.value) sidePanel.value = null;
+      } else if (codexOpen.value) codexOpen.value = false;
+      else if (sidePanel.value) sidePanel.value = null;
       else if (spawnArmed.value || outbreakArmed.value) {
         spawnArmed.value = false;
         outbreakArmed.value = false;
@@ -106,7 +111,8 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
   useEffect(() => installSelectTool(deps.sim), [deps.sim]);
   useEffect(() => installBuildTool(deps.sim, deps.commands), [deps.sim, deps.commands]);
   useEffect(() => installAttackTool(deps.sim, deps.commands), [deps.sim, deps.commands]);
-  useEffect(() => installOrderTool(deps.sim, deps.commands), [deps.sim, deps.commands]);
+  useEffect(() => installManholeTool(deps.sim, deps.commands), [deps.sim, deps.commands]);
+  useEffect(() => installRegimentTool(deps.sim, deps.commands), [deps.sim, deps.commands]);
   useEffect(() => installGameKeys(deps.sim, deps.commands), [deps.sim, deps.commands]);
 
   // HUD only in the game: not behind briefing, loading screen or the free-mode main menu.
@@ -122,6 +128,7 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
       {hud && <TutorialOverlay sim={deps.sim} />}
       {hud && <SidePanel sim={deps.sim} commands={deps.commands} />}
       {menuVisible.value && settingsOpen.value && <SettingsPanel />}
+      {menuVisible.value && <Codex sim={deps.sim} />}
       <PerfOverlay sim={deps.sim} renderer={deps.renderer} />
       {hud && (
         <>
@@ -130,10 +137,11 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
           <CommandBar sim={deps.sim} commands={deps.commands} />
           <Situation sim={deps.sim} />
           <Minimap sim={deps.sim} />
-          <OrderList sim={deps.sim} commands={deps.commands} />
-          <OrderDialog sim={deps.sim} />
+          <RegimentList sim={deps.sim} commands={deps.commands} />
+          <RegimentDialog sim={deps.sim} />
           <ToolHint />
           <PauseBanner sim={deps.sim} />
+          <ExpeditionCards sim={deps.sim} commands={deps.commands} />
         </>
       )}
       <LoadingHint sim={deps.sim} />
@@ -151,6 +159,9 @@ export const mountUi: MountUi = (root, deps) => {
   // UI scale: all sizes are rem, so scaling the root font size scales the whole UI.
   effect(() => {
     document.documentElement.style.fontSize = `${(16 * settings.uiScale.value) / 100}px`;
+  });
+  effect(() => {
+    if (!menuVisible.value) codexOpen.value = false;
   });
   effect(() => {
     document.documentElement.lang = settings.language.value;

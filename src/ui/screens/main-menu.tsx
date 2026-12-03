@@ -12,6 +12,7 @@ import {
   activeScenario,
   briefingOpen,
   briefingScenarioId,
+  codexOpen,
   menuVisible,
   settingsOpen,
   tutorialMenuOpen,
@@ -27,6 +28,7 @@ function activate(e: MenuEntry): void {
     menuVisible.value = false;
   } else if (e.id === 'skirmish') startSkirmish();
   else if (e.id === 'tutorial') tutorialMenuOpen.value = true;
+  else if (e.id === 'codex') codexOpen.value = !codexOpen.value;
   else if (e.id === 'continue') {
     const s = latestSave();
     if (s) void loadSlot(s.slot);

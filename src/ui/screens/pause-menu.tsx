@@ -3,7 +3,7 @@ import type { CommandSink } from '../../core/types/app';
 import { t } from '../i18n';
 import { restartMission, toMainMenu } from '../session';
 import { settings } from '../settings/store';
-import { activeLessonId, confirmAction, menuVisible, savesMode, settingsOpen } from '../ui-state';
+import { activeLessonId, codexOpen, confirmAction, menuVisible, savesMode, settingsOpen } from '../ui-state';
 import { SavesPanel } from './saves-panel';
 
 const LOCAL_PLAYER = 0;
@@ -60,6 +60,7 @@ export function PauseMenu({ commands }: { commands?: CommandSink }) {
               () => (savesMode.value = savesMode.value === 'load' ? null : 'load'),
             )}
             {btn('settings', t('menu.settings'), () => (settingsOpen.value = !settingsOpen.value))}
+            {btn('codex', t('menu.codex'), () => (codexOpen.value = !codexOpen.value))}
             {btn('restart', t('pause.restart'), () => ask('restart'))}
             {activeLessonId.value === null && btn('surrender', t('pause.surrender'), () => ask('surrender'))}
             {btn('main', t('pause.mainMenu'), () => ask('main'))}

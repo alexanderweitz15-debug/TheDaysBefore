@@ -1,8 +1,10 @@
 // Top-center counters: rescued, dead, zombies. Incubating civilians are never shown (GDD 7, needs research).
 
 import { STRUCTURES } from '../../data/buildings/defense';
+import type { MessageKey } from '../../data/i18n/de';
 import { activeTool, buildArm } from '../../render/view-state';
 import { t } from '../i18n';
+import { isPerimeter } from '../tools/build-tool';
 import { undoRemoval } from '../tools/zone-tools';
 import { pendingRemoval, toolNotice } from '../ui-state';
 
@@ -19,15 +21,14 @@ export function ToolHint() {
       </div>
     );
   }
-  // Order tools show their hint inside the order dialog.
+  // The placement tool shows its hint inside the regiment dialog.
   if (tool === 'none' && notice)
     return (
       <div class="sz-panel sz-tool-hint" role="status" data-tutorial-id="tool-hint">
         {t(notice)}
       </div>
     );
-  if (tool === 'none' || tool === 'defendLine' || tool === 'holdZone' || tool === 'occupyBuilding')
-    return null;
+  if (tool === 'none' || tool === 'placeRegiment') return null;
   return (
     <div class="sz-panel sz-tool-hint" role="status" data-tutorial-id="tool-hint">
       {tool === 'build' ? t(buildHint()) : t(`tool.${tool}`)}
@@ -36,8 +37,10 @@ export function ToolHint() {
   );
 }
 
-function buildHint(): 'tool.build.point' | 'tool.build.line' {
+function buildHint(): MessageKey {
   const a = buildArm.value;
   if (!a) return 'tool.build.point';
+  if (isPerimeter(a.structure)) return 'tool.wall.perimeter';
+  if (a.structure === 'gate') return 'tool.gate.hint';
   return STRUCTURES[a.structure as keyof typeof STRUCTURES].line ? 'tool.build.line' : 'tool.build.point';
 }

@@ -109,6 +109,18 @@ export const STRUCTURES: Record<StructureKind, StructureSpec> = {
     sightBonusM: 0,
     armor: 0.1,
   },
+  // Fungicide plant (GDD 9, from the Cold War on): sprays spores away around it, needs power.
+  fungicide: {
+    line: false,
+    cost: 350,
+    hp: 300,
+    buildS: 20,
+    blocks: true,
+    slow: 0,
+    sizeM: 3,
+    sightBonusM: 0,
+    armor: 0.1,
+  },
 };
 
 export const STRUCTURE_RULES = {
@@ -147,4 +159,7 @@ export const STRUCTURE_RULES = {
   routineRepathCellsPerTick: 20_000,
   /** Build cost multiplier after the outbreak (GDD 6: +25 %), applied from M4. */
   postOutbreakCostFactor: 1.25,
+  /** Fungicide plant: lowers spores (0..255 per 8 m cell) within radiusM by sporesPerS, scaled by the power
+   *  coverage; each finished plant adds powerDemand to the city's power demand (missions). */
+  fungicide: { radiusM: 40, sporesPerS: 40, powerDemand: 20 },
 } as const;

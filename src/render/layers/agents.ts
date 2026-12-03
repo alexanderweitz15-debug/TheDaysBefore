@@ -21,6 +21,7 @@ import {
   ZOOM_STRATEGIC_HYSTERESIS,
 } from '../../data/render';
 import { settings } from '../../ui/settings/store';
+import { activeScenario } from '../../ui/ui-state';
 import { palette } from '../palette';
 import { cameraView } from '../view-state';
 import { AgentSet } from './agent-set';
@@ -49,6 +50,7 @@ export class AgentsLayer {
   readonly zombieSets: AgentSet[] = [];
   readonly density: DensitySprite;
   private densityMode = false;
+  private animalFamily = '';
   private grid = new Uint16Array(0);
   private gw = 0;
   private gh = 0;
@@ -70,7 +72,10 @@ export class AgentsLayer {
     const v = palette.infection.viral.color;
     ZOMBIE_TYPES.forEach((type, code) => {
       const look = ZOMBIE_LOOK[type];
-      const tint = type === 'patientZero' ? palette.patientZero.color : v;
+      const tint =
+        type === 'patientZero'
+          ? palette.patientZero.color
+          : palette.infection[look.family === 'animal' ? 'viral' : look.family].color;
       const minPx = type === 'patientZero' ? HIGHLIGHT_MIN_RADIUS_PX : undefined;
       this.zombieSets.push(
         new AgentSet(
@@ -95,6 +100,18 @@ export class AgentsLayer {
     for (const z of this.zombieSets) z.ingest(s.zombies);
     for (const c of this.civilianViews) c.ingest(s.civilians);
     if (this.densityMode) this.aggregate(s.widthM, s.heightM);
+  }
+
+  /** Animals carry the pathogen of the mission family (GDD 8 type 18). */
+  private syncAnimalTint(): void {
+    const family = activeScenario.peek()?.pathogen ?? 'viral';
+    if (family === this.animalFamily) return;
+    this.animalFamily = family;
+    const color = palette.infection[family].color;
+    this.density.setColor(color);
+    ZOMBIE_TYPES.forEach((type, i) => {
+      if (ZOMBIE_LOOK[type].family === 'animal') this.zombieSets[i]?.setTint(color);
+    });
   }
 
   private aggregate(widthM: number, heightM: number): void {
@@ -156,6 +173,7 @@ export class AgentsLayer {
     if (this.chooseMode(zoom)) {
       if (this.densityMode) this.aggregate(sim.widthM, sim.heightM);
     }
+    this.syncAnimalTint();
     for (const z of this.zombieSets) {
       z.setVisible(!this.densityMode);
       if (!this.densityMode) z.update(alpha, zoom);

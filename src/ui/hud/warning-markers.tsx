@@ -67,7 +67,7 @@ export function WarningMarkers({ sim, commands }: { sim: SimView; commands: Comm
                     <div class={`sz-level--${level}`}>{t('warning.escalates', { s: fmt.format(secs) })}</div>
                     <div class="sz-dim">
                       {t('warning.cost', {
-                        cost: `${fmt.format(WARNINGS.investigateCost.budget)} ${t('res.budget')}`,
+                        cost: `${fmt.format(WARNINGS.investigateCost.money)} ${t('res.money')}`,
                         s: WARNINGS.investigateS,
                       })}
                     </div>

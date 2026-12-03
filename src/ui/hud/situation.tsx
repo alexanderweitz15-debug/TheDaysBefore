@@ -1,6 +1,7 @@
 // Situation card, right under the top bar: big counters (GDD 14). Objectives follow below it.
 import type { SimView } from '../../core/types/app';
 import { numberLocale, t } from '../i18n';
+import { MutationPanel } from './mutations';
 import { Objectives } from './objectives';
 import { usePoll } from './use-poll';
 
@@ -30,6 +31,7 @@ export function Situation({ sim }: { sim: SimView }) {
         </dl>
       </section>
       <Objectives sim={sim} />
+      <MutationPanel sim={sim} />
     </aside>
   );
 }

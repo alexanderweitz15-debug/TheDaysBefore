@@ -60,14 +60,11 @@ export const FLOW_FIELD = {
   blockCells: 32,
   /** Time budget per tick for incremental flow field updates, in ms of a 20 ms tick. Enforced by work units, not wall time. */
   maxCellsPerTick: 40_000,
-  /** Goal hysteresis: a block becomes a goal at this multiple of the mean civilians per populated block... */
-  goalEnterFrac: 1,
-  /** ...and stops being one below this multiple, so commuting does not flip goals constantly. */
-  goalLeaveFrac: 0.5,
-  /** Goals with an unchanged block set are re-seeded from current civilian cells after this many ticks. */
-  goalRefreshTicks: 1200,
-  /** A changed goal set starts a new field at most this often (ticks); the horde follows the older one meanwhile. */
-  goalMinIntervalTicks: 400,
+  /** Hunting goals with an unchanged block set are re-seeded from current human cells after this many ticks. */
+  goalRefreshTicks: 400,
+  /** A changed set of blocks holding humans starts a new field at most this often (ticks); the horde follows the
+   *  older one meanwhile. A field on a medium map takes about 20 ticks of budget. */
+  goalMinIntervalTicks: 100,
 } as const;
 
 /** Engine scheduling constants (performance knobs, not balance). */

@@ -4,6 +4,7 @@ import type { CityMapData } from '../../core/types/map';
 import { NONE_U8 } from '../../core/types/map';
 import type { DebugField } from '../../core/types/sim';
 import { OVERLAY_DENSITY_ALPHA_MAX, OVERLAY_DENSITY_FULL, OVERLAY_FIELD_FULL } from '../../data/render';
+import { activeScenario } from '../../ui/ui-state';
 import { palette } from '../palette';
 import { cameraView, type OverlayMode } from '../view-state';
 import { DensitySprite } from './density';
@@ -111,6 +112,8 @@ export class OverlayLayer {
   }
 
   update(mode: OverlayMode, field: DebugField | null, zoom: number): void {
+    // The infection field takes the hue of the mission family (GDD 5 Farblogik).
+    this.heat.infection.sprite.setColor(palette.infection[activeScenario.peek()?.pathogen ?? 'viral'].color);
     this.view.visible = mode !== 'off';
     this.grid.view.visible = mode === 'grid';
     this.sectors.visible = mode === 'sectors';

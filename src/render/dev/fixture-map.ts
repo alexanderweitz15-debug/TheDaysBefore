@@ -90,6 +90,8 @@ export function fixtureMap(cells = 250): CityMapData {
         bd.push(d);
         bk.push(i === 4 && j === 4 && k === 0 ? hospitalIdx : NONE_U8);
         mark(x, y, w, h, TERRAIN.building);
+        for (let jj = y; jj < y + h; jj++)
+          for (let ii = x; ii < x + w; ii++) buildingId[jj * n + ii] = bx.length - 1;
       }
     }
   }
@@ -142,12 +144,12 @@ export function fixtureMap(cells = 250): CityMapData {
       centerY: new Float32Array(9),
     },
     sewer: {
-      manholeCount: 0,
-      x: new Float32Array(0),
-      y: new Float32Array(0),
-      edgeCount: 0,
-      edgeA: new Uint32Array(0),
-      edgeB: new Uint32Array(0),
+      manholeCount: 4,
+      x: new Float32Array([880, 940, 1000, 1000]),
+      y: new Float32Array([520, 520, 520, 580]),
+      edgeCount: 3,
+      edgeA: new Uint32Array([0, 1, 2]),
+      edgeB: new Uint32Array([1, 2, 3]),
     },
     evacuation: { count: 0, kind: new Uint8Array(0), x: new Float32Array(0), y: new Float32Array(0) },
   };

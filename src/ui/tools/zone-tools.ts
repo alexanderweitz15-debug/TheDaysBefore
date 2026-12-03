@@ -16,13 +16,14 @@ import {
   activeTool,
   buildArm,
   cameraView,
+  regimentDraft,
   screenToWorld,
   selectedStructure,
   type ToolName,
   toolDraft,
 } from '../../render/view-state';
 import { keyOf, settings } from '../settings/store';
-import { menuVisible, orderDraft, pendingRemoval, settingsOpen, toolNotice } from '../ui-state';
+import { menuVisible, pendingRemoval, settingsOpen, toolNotice } from '../ui-state';
 
 const LOCAL_PLAYER = 0;
 const toolOf = (code: string): ToolName | undefined =>
@@ -64,7 +65,7 @@ export function cancelTool(): boolean {
   if (activeTool.value === 'none') return false;
   activeTool.value = 'none';
   buildArm.value = null;
-  orderDraft.value = null;
+  regimentDraft.value = null;
   resetDraft();
   return true;
 }
@@ -178,7 +179,11 @@ export function installZoneTools(sim: SimView, commands: CommandSink): () => voi
       activeTool.value = tool;
     } else if (e.key === 'Enter' && activeTool.value === 'corridor') {
       finishCorridor();
-    } else if ((e.key === 'Delete' || e.key === 'Backspace') && Number.isFinite(toolDraft.cursorX)) {
+    } else if (
+      (e.key === 'Delete' || e.key === 'Backspace') &&
+      activeTool.value !== 'build' &&
+      Number.isFinite(toolDraft.cursorX)
+    ) {
       removeAt(toolDraft.cursorX, toolDraft.cursorY);
     }
   };

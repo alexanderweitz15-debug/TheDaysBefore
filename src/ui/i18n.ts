@@ -23,6 +23,11 @@ export function tryT(key: string, params?: Record<string, string | number>): str
   return key in de ? t(key as MessageKey, params) : key;
 }
 
+/** True if the key exists in the message table. */
+export function hasKey(key: string): boolean {
+  return key in de;
+}
+
 /** Formats seconds as m:ss. */
 export function clock(totalS: number): string {
   const s = Math.max(0, Math.round(totalS));

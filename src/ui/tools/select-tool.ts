@@ -2,6 +2,7 @@
 // a click picks a structure (context panel), or a city building for repurposing while the economy window is open.
 import type { SimView } from '../../core/types/app';
 import { PICK_RADIUS_PX } from '../../data/hud';
+import { roofShift } from '../../render/map/buildings';
 import {
   activeTool,
   cameraView,
@@ -9,6 +10,7 @@ import {
   screenToWorld,
   selectedStructure,
 } from '../../render/view-state';
+import { settings } from '../settings/store';
 import { menuVisible, sidePanel } from '../ui-state';
 import { distToSegment } from './zone-tools';
 
@@ -30,15 +32,35 @@ function pickStructure(sim: SimView, x: number, y: number): number {
   return -1;
 }
 
-/** Map building index at a world point, or -1. */
+/** Map building index at a world point, or -1. Footprint wins; otherwise the drawn roof/wall shape counts. */
 export function buildingAt(sim: SimView, x: number, y: number): number {
   const m = sim.map;
   if (!m) return -1;
   const cx = Math.floor(x / m.cellSizeM);
   const cy = Math.floor(y / m.cellSizeM);
-  return cx >= 0 && cy >= 0 && cx < m.widthCells && cy < m.heightCells
-    ? (m.buildingId[cy * m.widthCells + cx] as number)
-    : -1;
+  if (cx >= 0 && cy >= 0 && cx < m.widthCells && cy < m.heightCells) {
+    const id = m.buildingId[cy * m.widthCells + cx] as number;
+    if (id >= 0) return id;
+  }
+  const b = m.buildings;
+  const cs = m.cellSizeM;
+  const three = settings.buildings3d.peek();
+  let best = -1;
+  let bestBottom = -Infinity;
+  for (let i = 0; i < b.count; i++) {
+    const { ox, oy } = roofShift(m, i, three);
+    if (oy >= 0) continue;
+    const bx = (b.x[i] as number) * cs;
+    const by = (b.y[i] as number) * cs;
+    const w = (b.w[i] as number) * cs;
+    const h = (b.h[i] as number) * cs;
+    // Roof rectangle plus the swept wall strip between footprint and roof (bounding box of both).
+    if (x >= bx && x <= bx + w + ox && y >= by + oy && y <= by + h && by + h > bestBottom) {
+      best = i;
+      bestBottom = by + h;
+    }
+  }
+  return best;
 }
 
 export function installSelectTool(sim: SimView): () => void {

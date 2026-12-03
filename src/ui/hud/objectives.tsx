@@ -8,13 +8,15 @@ const MEDAL_MARK = { none: '–', bronze: 'III', silver: 'II', gold: 'I' } as co
 export function Objectives({ sim }: { sim: SimView }) {
   usePoll(500);
   const m = sim.mission;
-  if (!m || m.objectives.length === 0) return null;
+  // 'stranded' is always active and only appears in the victory / debrief text.
+  const objectives = m?.objectives.filter((o) => o.kind !== 'stranded') ?? [];
+  if (!m || objectives.length === 0) return null;
   const fmt = new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 0 });
   return (
     <aside class="sz-panel sz-objectives" data-tutorial-id="objectives" aria-label={t('hud.objectives')}>
       <h3>{t('hud.objectives')}</h3>
       <ul>
-        {m.objectives.map((o) => (
+        {objectives.map((o) => (
           <li key={o.kind} aria-label={`${t(`victory.${o.kind}`)} ${Math.round(o.progress * 100)} %`}>
             <span>
               {o.met ? '✓ ' : ''}

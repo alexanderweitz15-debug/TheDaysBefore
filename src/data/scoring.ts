@@ -28,6 +28,15 @@ export const VICTORY = {
   evaluateEveryTicks: 20,
 } as const;
 
+/** Stranded victory (decision 2026-12-03, ZAR-style): applies in every mission after the outbreak. */
+export const STRANDED = {
+  /** No zombie has a path to any human (walls and gates count as breakable, water/buildings not) and nobody was
+   *  hunted, attacked, infected or killed for this long -> all zombies die, mission won. */
+  holdS: 30,
+  /** Re-check reachability every n ticks (connected components on the walkable grid). */
+  checkEveryTicks: 20,
+} as const;
+
 export const DEFEAT = {
   /** Population below this share without evacuation -> defeat (GDD 10). */
   populationShare: 0.1,

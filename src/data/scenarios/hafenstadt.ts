@@ -10,7 +10,7 @@ export const SCENARIO = {
   patientZeroSite: 'harbor',
   farmDurationS: 480,
   classicStart: true,
-  startResources: { budget: 5000, material: 300, fuel: 150, ammo: 1200, medicine: 80, food: 1200 },
+  startResources: { money: 5000, material: 300, personnel: 60 },
   difficulty: 'hard',
   victory: { kinds: ['eradication', 'hold'], all: false },
   holdUntilS: 900,

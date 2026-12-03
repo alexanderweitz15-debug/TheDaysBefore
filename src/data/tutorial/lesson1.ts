@@ -1,4 +1,4 @@
-// Lesson 1 "Erste Linie" (GDD 15): camera, buy into the reserve, defend line order, stance, wall and gate, safe zone, pause and speed.
+// Lesson 1 "Erste Linie" (GDD 15): camera, regiments (garrison, hold vs seek and destroy, upgrade), wall and gate, safe zone, pause and speed.
 import { parseScenario } from '../scenarios/schema';
 import type { Lesson } from './types';
 
@@ -18,7 +18,7 @@ export const LESSON_1: Lesson = {
     patientZeroSite: 'school',
     farmDurationS: 60,
     classicStart: true,
-    startResources: { budget: 6000, material: 400, fuel: 200, ammo: 1500, medicine: 100, food: 1500 },
+    startResources: { money: 6000, material: 400, personnel: 50 },
     population: 340,
     difficulty: 'easy',
     unlosable: true,
@@ -34,34 +34,34 @@ export const LESSON_1: Lesson = {
       done: { kind: 'all', of: [{ kind: 'cameraMoved' }, { kind: 'zoomed' }] },
     },
     {
-      id: 'placeUnit',
-      text: 'tutorial.l1.placeUnit',
-      marker: { ui: 'cmd-unit-infantry' },
-      done: { kind: 'command', command: 'PlaceUnit' },
+      id: 'tabRegiments',
+      text: 'tutorial.l1.tabRegiments',
+      marker: { ui: 'cmd-tab-regiments' },
+      done: { kind: 'tab', tab: 'regiments' },
     },
     {
-      id: 'tabOrders',
-      text: 'tutorial.l1.tabOrders',
-      marker: { ui: 'cmd-tab-orders' },
-      done: { kind: 'tab', tab: 'orders' },
+      id: 'placeRegiment',
+      text: 'tutorial.l1.placeRegiment',
+      marker: { ui: 'cmd-regiment-garrison' },
+      done: { kind: 'command', command: 'PlaceRegiment', match: { mode: 'hold' } },
     },
     {
-      id: 'defendLine',
-      text: 'tutorial.l1.defendLine',
-      marker: { ui: 'cmd-order-defendLine' },
-      done: { kind: 'command', command: 'DefendLine' },
+      id: 'seekDestroy',
+      text: 'tutorial.l1.seekDestroy',
+      marker: { ui: 'regiment-mode-' },
+      done: { kind: 'command', command: 'SetRegimentMode', match: { mode: 'seekDestroy' } },
     },
     {
-      id: 'stance',
-      text: 'tutorial.l1.stance',
-      marker: { ui: 'order-stance-' },
-      done: { kind: 'command', command: 'UpdateOrder' },
+      id: 'upgrade',
+      text: 'tutorial.l1.upgrade',
+      marker: { ui: 'regiment-upgrade-' },
+      done: { kind: 'command', command: 'UpgradeRegiment' },
     },
     {
       id: 'wall',
       text: 'tutorial.l1.wall',
-      marker: { ui: 'cmd-tab-defense' },
-      done: { kind: 'command', command: 'PlaceStructure', match: { kind: 'wall' } },
+      marker: { ui: 'cmd-structure-wall' },
+      done: { kind: 'command', command: 'PlaceWallPerimeter' },
     },
     {
       id: 'gate',
