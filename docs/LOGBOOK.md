@@ -254,3 +254,4 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-03 20:28 | M5 | qa-review | AUFTRAG | Abnahme-Durchlauf 2 gegen M5c-Stand (Tutorial, Mission, Auswertung, Pause, Speichern/Laden) (Sonnet) | docs/progress/M5.md | -
 2026-12-03 20:28 | M6 | hauptagent | ENTSCHEIDUNG | Konter-Ziele: viral MG, bakteriell ABC, Pilz Flammen, parasitär Scharfschützen, chemisch Mörser | docs/DECISIONS.md | -
 2026-12-03 20:28 | M6 | sim-engine | AUFTRAG | Konter-Balance mit Headless-Vergleich je Familie, Mutation reproduzierbar (frischer Agent) | src/sim/ src/data/ bench/ | -
+2026-12-03 20:32 | M5c | hauptagent | CI | Pages-CI grün (test fast/slow, build, deploy), M5c live | .github/workflows/pages.yml | run 47196440066
