@@ -300,3 +300,5 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 06:29 | M5 | helfer-tests | FIX | m5-run3 3 Tests auf neues Verhalten, Test 3 (Kapazität) bleibt it.fails bis M5d-A; fires-Flake = paralleles Editieren | tests/m5-run3.test.ts | -
 2026-12-04 07:20 | M7 | sim-helfer | FERTIG | Feuerschaden (Zombie 0,75/Zivilist 20/Trupp 2 dps, Brandtrupp immun), Leichen verbrennen, Brand stoppt Produktion, Ruine verliert Umwidmung; Konter-Ziele halten | src/sim/environment/fire-damage.ts u. a. | 8 Tests, Bench im Ziel
 2026-12-04 07:32 | M7 | hauptagent | FIX | Funk zeigte Wetter/Mutation als Index ('Wetterwechsel: 0'); radioText übersetzt Enum-Parameter | src/ui/radio-text.ts | Browser-Befund
+2026-12-04 07:38 | M7 | hauptagent | ABNAHME | M7 abgenommen (Sim-Leistung, Effekt-Schalter, Funk-Vollständigkeit); Render-FPS echte GPU offen; Bericht docs/progress/M7.md | - | a390162..40aba85
+2026-12-04 07:38 | M5 | sim-engine | AUFTRAG | M5d-A Neulings-Bot gewinnt L1/L2/Quellbach, HQ-Grundversorgung, Lektions-/Szenariowerte | src/sim/ src/data/scenarios/ src/data/tutorial/ | -
