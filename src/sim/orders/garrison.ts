@@ -122,7 +122,7 @@ export function garrisonPressure(s: SimState, tick: number): void {
 }
 
 /** Integrity 0: every squad in building b is thrown out and hurt; orders holding b are told. */
-function evict(s: SimState, b: number): void {
+export function evict(s: SimState, b: number): void {
   const U = s.units;
   const p = U.pool;
   for (let u = 0; u < p.highWater; u++) {

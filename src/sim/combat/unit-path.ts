@@ -3,6 +3,7 @@
 // Requests are queued and served with a node budget per tick; a search can span ticks. Unreachable goals end at
 // the reached cell closest to the goal. Paths are smoothed to corners by grid line tests.
 import { UNIT_ENGINE } from '../../data/units/present';
+import { FIRE } from '../../data/weather';
 import { nearestCell } from '../map/grid';
 import type { SimState } from '../state';
 import { lineClear } from './line';
@@ -146,6 +147,7 @@ export class PathPlanner {
   private expand(s: SimState, budget: number): number {
     const n = this.n;
     const walk = s.walkable;
+    const burning = s.fires.burning;
     const { g, seen, closed, parent } = this;
     const gen = this.gen;
     let left = budget;
@@ -181,7 +183,8 @@ export class PathPlanner {
         if (!walk[j] || closed[j] === gen) continue;
         const diag = sx !== 0 && sy !== 0;
         if (diag && (!walk[y * n + nx] || !walk[ny * n + x])) continue;
-        const gj = gc + (diag ? DIAG : STRAIGHT);
+        // Burning ground costs extra (GDD 5: burning streets are barriers).
+        const gj = gc + (diag ? DIAG : STRAIGHT) + (burning[j] ? FIRE.pathPenalty : 0);
         if (seen[j] === gen && gj >= (g[j] as number)) continue;
         seen[j] = gen;
         g[j] = gj;
@@ -208,11 +211,13 @@ export class PathPlanner {
     let ax = (U.pool.posX[u] as number) / cm;
     let ay = (U.pool.posY[u] as number) / cm;
     const walk = s.walkable;
+    // Corners keep the path off burning ground (A* already avoids it).
+    const burning = s.fires.any ? s.fires.burning : null;
     let partial = 0;
     let k = len - 2;
     while (k >= 0) {
       const c = this.chain[k] as number;
-      if (lineClear(n, walk, ax, ay, (c % n) + 0.5, Math.floor(c / n) + 0.5)) {
+      if (lineClear(n, walk, ax, ay, (c % n) + 0.5, Math.floor(c / n) + 0.5, null, -1, burning)) {
         k--;
         continue;
       }

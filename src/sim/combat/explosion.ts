@@ -4,6 +4,7 @@
 import { DAMAGE_TYPES } from '../../core/types/research';
 import { ENVIRONMENT } from '../../data/pathogens/families';
 import { ARMOR_PENETRATION, MORTAR, UNIT_BEHAVIOUR, UNIT_ENVIRONMENT } from '../../data/units/present';
+import { blastBuildings, igniteArea } from '../environment/fires';
 import {
   killZombie,
   TF_GAS_IMMUNE,
@@ -140,6 +141,9 @@ export function explode(
     damageUnit(s, u, damage * (1 - (fo * Math.min(r, Math.sqrt(d2))) / r), false);
   }
   if (o.structures) s.structures.blast(s, x, y, r, o.source);
+  // Buildings in reach are damaged and may catch fire; fire shells set the ground alight (GDD 5).
+  blastBuildings(s, x, y, r);
+  if (o.dt === DT_FIRE) igniteArea(s, x, y, r);
   s.fx.push(fxType, x, y, r);
   s.noise.emit(x, y, MORTAR.explosionNoise, MORTAR.explosionNoiseRadiusM);
 }
@@ -230,6 +234,8 @@ export function burnArea(
     }
   }
   s.hazards.clear(BURN_LAYERS, x, y, r, ENVIRONMENT.burnClear);
+  // The hit keeps burning as a ground fire (or sets a building alight).
+  igniteArea(s, x, y, r);
   s.fx.push(FX.fire, x, y, r);
 }
 const BURN_LAYERS = (1 << HZ_SPORES) | (1 << HZ_MYCELIUM) | (1 << HZ_GROUND);

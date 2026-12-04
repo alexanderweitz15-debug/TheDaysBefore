@@ -29,6 +29,7 @@ export function moveFlight(s: SimState, tick: number): number {
   const sready = s.safety.ready === 1;
   const { guided, zoneOfCell } = s.zones;
   const walkable = s.civWalk;
+  const burning = s.fires.any ? s.fires.burning : null;
   const counts = s.civilianCells;
   const n = s.n;
   const cellM = s.cellM;
@@ -112,14 +113,16 @@ export function moveFlight(s: SimState, tick: number): number {
     let nx = Math.fround(Math.min(Math.max(x + vx, 0), maxXY));
     let ny = Math.fround(Math.min(Math.max(y + vy, 0), maxXY));
     let nc = Math.floor(ny / cellM) * n + Math.floor(nx / cellM);
-    if (nc !== c0 && !walkable[nc]) {
+    // Burning ground (GDD 5) is not entered.
+    const fb = burning !== null && !burning[c0];
+    if (nc !== c0 && (!walkable[nc] || (fb && burning[nc]))) {
       const cx = Math.floor(y / cellM) * n + Math.floor(nx / cellM);
       const cy = Math.floor(ny / cellM) * n + Math.floor(x / cellM);
-      if (walkable[cx]) {
+      if (walkable[cx] && !(fb && burning[cx])) {
         ny = y;
         vy = 0;
         nc = cx;
-      } else if (walkable[cy]) {
+      } else if (walkable[cy] && !(fb && burning[cy])) {
         nx = x;
         vx = 0;
         nc = cy;

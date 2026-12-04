@@ -205,8 +205,11 @@ export function updateSpecials(s: SimState, tick: number): void {
     const x = z.posX[i] as number;
     const y = z.posY[i] as number;
     if (type === ZT_SPORE_CARRIER || type === ZT_FRUITING_BODY) {
-      const amount = type === ZT_SPORE_CARRIER ? E.sporeAmount.sporeCarrier : E.sporeAmount.fruitingBody;
-      h.emit(HZ_SPORES, x, y, spec.sporeRadiusM ?? 0, amount);
+      // Weather: rain carries spores further, cold stops emission, heat dries them, night boosts (GDD 7).
+      const amount =
+        (type === ZT_SPORE_CARRIER ? E.sporeAmount.sporeCarrier : E.sporeAmount.fruitingBody) *
+        s.env.sporeEmission;
+      h.emit(HZ_SPORES, x, y, (spec.sporeRadiusM ?? 0) * s.env.sporeRange, amount);
       s.codex.unlock(s, 'spores');
       zt.nextAt[i] = tick + (spec.sporeIntervalS ?? 1) * SEC;
     } else if (type === ZT_MYCELIUM) {

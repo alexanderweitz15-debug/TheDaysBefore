@@ -48,6 +48,8 @@ export function serializeWorld(w: SavableWorld): Uint8Array {
     ...s.planner.scratch(),
     ...s.reach.scratch(),
     ...s.goals.scratch(),
+    ...s.fires.scratch(),
+    ...s.light.scratch(),
   ])
     skip.add(b.buffer);
   const header = new Uint8Array(HEADER);

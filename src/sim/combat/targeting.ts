@@ -61,6 +61,10 @@ export function findTarget(
   const min2 = minR * minR;
   const max2 = maxR * maxR;
   const q2 = qr * qr;
+  // Sight (GDD 5, 7): weather, darkness and smoke shorten it; a lit target is seen from the shooter's sight or its own.
+  const L = s.light;
+  const lit = !L.uniform;
+  const vs = lit ? L.visAt(sx, sy) : 1;
   let best = -1;
   let bestScore = Number.POSITIVE_INFINITY;
   for (let r = 0; r <= R; r++) {
@@ -95,6 +99,10 @@ export function findTarget(
               const by = zy - sy;
               const ds = bx * bx + by * by;
               if (ds > max2 || ds < min2) continue;
+              if (lit) {
+                const v = Math.max(vs, L.visAt(zx, zy));
+                if (v < 1 && ds > max2 * v * v) continue;
+              }
               const score = specials && !isSpecialTarget(s, j) ? dq + SPECIAL_PENALTY : dq;
               if (score >= bestScore || (score === bestScore && j > best)) continue;
               if (!lineClear(n, clear, sx / cm, sy / cm, zx / cm, zy / cm, ids, own)) continue;
@@ -141,9 +149,10 @@ function spot(s: SimState, tick: number): void {
         s,
         p.posX[u] as number,
         p.posY[u] as number,
-        (UT_INDIRECT[p.kind[u] as number] ? MORTAR.crewSpotRadiusM : MORTAR.spotRadiusM) *
+        ((UT_INDIRECT[p.kind[u] as number] ? MORTAR.crewSpotRadiusM : MORTAR.spotRadiusM) *
           s.research.spotFactor +
-          (s.units.rangeBonus[u] as number),
+          (s.units.rangeBonus[u] as number)) *
+          s.light.visAt(p.posX[u] as number, p.posY[u] as number),
         tick,
       );
   const S = s.structures;

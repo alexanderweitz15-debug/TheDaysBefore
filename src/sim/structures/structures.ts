@@ -6,6 +6,7 @@
 import type { StructureKind } from '../../core/commands';
 import type { StructureState, StructureView } from '../../core/types/combat';
 import { STRUCTURE_RULES, STRUCTURES } from '../../data/buildings/defense';
+import { pushRadio, RE } from '../environment/radio';
 import { cosU, sinU, unitsFromRad } from '../math/trig';
 import type { SimState } from '../state';
 import { claimCells, claimPointCells, rasterDisc, rasterLine } from './cells';
@@ -530,8 +531,10 @@ export class Structures {
     this.hp[i] = hp;
     if (hp > 0) return;
     // Destroyed by damage (not by own charges): the debrief's first wall lost.
-    if (SK_BLOCKS[this.kind[i] as number] || this.kind[i] === SK.gate)
+    if (SK_BLOCKS[this.kind[i] as number] || this.kind[i] === SK.gate) {
       s.stats.wallLost(s, this.cx[i] as number, this.cy[i] as number, tick);
+      pushRadio(s, RE.wallBreached, this.cx[i] as number, this.cy[i] as number);
+    }
     this.destroy(s, i, tick);
   }
 

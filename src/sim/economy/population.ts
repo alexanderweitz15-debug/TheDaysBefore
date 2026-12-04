@@ -70,7 +70,8 @@ export function updateMorale(s: SimState): void {
   f[F.conscription as number] = -(e.conscriptsPct / 10) * POPULATION.conscriptMoralePenaltyPer10Pct;
   f[F.success as number] = Math.min(MORALE.successMax, (c.zombiesKilled / 100) * MORALE.successPer100Kills);
   f[F.decrees as number] = decrees * MORALE.decreeTargetPerRate;
-  let target = 0;
+  // Heat wears morale down slowly (GDD 7): the accumulated weather malus lowers the target.
+  let target = s.env.moraleMalus;
   for (let k = 0; k < f.length; k++) target += f[k] as number;
   target = Math.min(100, Math.max(0, target));
   const step = MORALE.ratePerMin * PASS_MIN;

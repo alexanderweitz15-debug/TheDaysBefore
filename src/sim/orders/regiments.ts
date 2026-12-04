@@ -28,6 +28,7 @@ import {
   UT_RANGE,
 } from '../combat/units';
 import { R } from '../economy/economy';
+import { pushRadio, RE } from '../environment/radio';
 import { sealManhole } from '../infection/sewer';
 import type { SimState } from '../state';
 import { leaveBuilding } from './garrison';
@@ -104,6 +105,10 @@ export class Regiments {
     if (this.sealUnit[r] === u) this.sealUnit[r] = -1;
     this.regOf[u] = -1;
     this.version++;
+    // Last squad gone (not a disband): the regiment is lost.
+    if (!this.alive[r] || !s.units.pool.alive[u] || (s.units.members[u] as number) > 0) return;
+    for (let v = 0; v < this.regOf.length; v++) if (this.regOf[v] === r) return;
+    pushRadio(s, RE.regimentLost, this.postX[r] as number, this.postY[r] as number, this.id[r] as number);
   }
 
   hashArrays(): ArrayBufferView[] {

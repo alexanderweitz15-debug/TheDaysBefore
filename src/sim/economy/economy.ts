@@ -73,6 +73,8 @@ export class Economy {
   /** Last actual output per minute (MAX x NR). */
   readonly output = new Float32Array(MAX * NR);
   readonly overrun = new Uint8Array(MAX);
+  /** 1 while the building burns (derived at each pass from the fire state, not hashed). */
+  readonly burning = new Uint8Array(MAX);
   highWater = 0;
   nextId = 1;
   /** Per city building: economy slot, -1 none. */
@@ -224,6 +226,18 @@ export class Economy {
     const add = Math.max(0, Math.min(v, (this.capacity[r] as number) - a));
     this.amount[r] = a + add;
     return add;
+  }
+
+  /** Drops economy building i (repurposing lost): the city building is free again. */
+  release(i: number): void {
+    this.alive[i] = 0;
+    this.slotOf[this.building[i] as number] = -1;
+    this.workers[i] = 0;
+    this.progress[i] = 0;
+    this.overrun[i] = 0;
+    this.burning[i] = 0;
+    this.bottleneck[i] = 0;
+    this.output.fill(0, i * NR, (i + 1) * NR);
   }
 
   allocSlot(): number {

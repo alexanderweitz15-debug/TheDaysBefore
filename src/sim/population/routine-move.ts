@@ -26,6 +26,7 @@ export function moveRoutine(
   rng: Rng,
   p: RoutineParams,
   cellM: number,
+  burning: Uint8Array | null = null,
 ): number {
   const { posX, posY, velX, velY, alive, kind, cell } = pool;
   const { dest, timer, home, work, market, dirs, fieldReady, cells, n } = r;
@@ -74,14 +75,16 @@ export function moveRoutine(
     let nx = Math.fround(Math.min(Math.max(x + vx, 0), maxXY));
     let ny = Math.fround(Math.min(Math.max(y + vy, 0), maxXY));
     let nc = Math.floor(ny / cellM) * n + Math.floor(nx / cellM);
-    if (nc !== c0 && !walkable[nc]) {
+    // Burning ground (GDD 5) is not entered.
+    const fb = burning !== null && !burning[c0];
+    if (nc !== c0 && (!walkable[nc] || (fb && burning[nc]))) {
       const cx = Math.floor(y / cellM) * n + Math.floor(nx / cellM);
       const cy = Math.floor(ny / cellM) * n + Math.floor(x / cellM);
-      if (walkable[cx]) {
+      if (walkable[cx] && !(fb && burning[cx])) {
         ny = y;
         vy = 0;
         nc = cx;
-      } else if (walkable[cy]) {
+      } else if (walkable[cy] && !(fb && burning[cy])) {
         nx = x;
         vx = 0;
         nc = cy;

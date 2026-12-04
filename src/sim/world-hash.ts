@@ -81,4 +81,16 @@ export function hashWorld(h: HashState, s: SimState, mapHash: number): void {
       hashView(h, a);
     hashView(h, s.structures.corrosion.subarray(0, s.structures.highWater));
   }
+  // Environment, fire, light and radio (M7) once in use: worlds without them keep the M6 hash.
+  if (s.env.active || s.fires.used || s.radio.enabled) {
+    hashU32(h, 0x6d37);
+    for (const a of [
+      ...s.env.hashArrays(),
+      ...s.fires.hashArrays(),
+      ...s.light.hashArrays(),
+      ...s.radio.hashArrays(),
+    ])
+      hashView(h, a);
+    hashU32(h, s.outbreak.envFactor === 1 ? 0 : 1);
+  }
 }

@@ -3,6 +3,8 @@ import type { Command, ResourceId, SupplyId } from '../../core/commands';
 import type { EconomyBuildingView, MissionView, ResourceView } from '../../core/types/mission';
 import type { MissionOutcome } from '../../core/types/outcome';
 import { ECONOMY_RULES, type StockId } from '../../data/economy/economy';
+import { environmentView } from '../environment/environment';
+import { radioView } from '../environment/radio';
 import { sewerView } from '../infection/sewer';
 import { regimentViews } from '../orders/regiments';
 import { DEFEAT_REASONS, DR_SURRENDER, endMission, VICTORY_KINDS } from '../outcome/result';
@@ -175,6 +177,8 @@ export function missionView(s: SimState): MissionView {
     codex: { unlocked: s.codex.ids() },
     sewer: sewerView(s),
     expeditionTargets: expeditionTargetViews(s),
+    environment: environmentView(s),
+    radio: radioView(s),
   };
 }
 

@@ -13,6 +13,10 @@ import { PathPlanner } from './combat/unit-path';
 import { Units } from './combat/units';
 import { Economy } from './economy/economy';
 import { Mission } from './economy/mission';
+import { Environment } from './environment/environment';
+import { Fires } from './environment/fires';
+import { LightField } from './environment/light';
+import { Radio } from './environment/radio';
 import { FlowField } from './horde/flow-field';
 import type { ZombieGoals } from './horde/goals';
 import { AgentPool } from './horde/pool';
@@ -123,6 +127,14 @@ export class SimState {
   readonly research = new Research();
   readonly codex = new Codex();
   readonly expeditions = new Expeditions();
+  /** Time of day, weather, wind (GDD 5, 7; M7). */
+  readonly env: Environment;
+  /** Building and ground fires, smoke (GDD 5 Feuer). */
+  readonly fires: Fires;
+  /** Light and sight factors per 8 m cell. */
+  readonly light: LightField;
+  /** Radio log (GDD 7 Funklog). */
+  readonly radio: Radio;
   /** Damage factor per damage type against zombies: family weakness x research (DAMAGE_TYPES order). */
   readonly dmgFactor = new Float64Array(DAMAGE_TYPES.length).fill(1);
   /** Zombies with a per-second behaviour exist (horde/specials.ts runs). */
@@ -178,6 +190,10 @@ export class SimState {
     this.placed = new Int32Array(Math.max(AGENT_CAPACITY.zombies, AGENT_CAPACITY.civilians));
     this.hazards = new Hazards(this);
     this.sewer = new Sewer(this);
+    this.env = new Environment(seed);
+    this.fires = new Fires(this);
+    this.light = new LightField(this);
+    this.radio = new Radio(map.sectors.count);
   }
 
   markExtended(): void {

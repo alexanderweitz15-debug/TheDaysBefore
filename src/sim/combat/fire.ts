@@ -250,15 +250,23 @@ export function fireUnits(s: SimState, tick: number): void {
     }
     // Crews of indirect weapons defend themselves (close-defence weapon) when zombies come within its range.
     const hasSide = indirect && (UT_SIDE_RATE[t] as number) > 0;
-    const baseRange = indirect ? (UT_SIDE_RANGE[t] as number) : (UT_RANGE[t] as number);
+    // Fog: snipers barely effective (GDD 7).
+    const baseRange = indirect
+      ? (UT_SIDE_RANGE[t] as number)
+      : (UT_RANGE[t] as number) * (t === UT_SNIPER ? s.env.sniper : 1);
     if (!indirect || hasSide) {
       const range = baseRange + (U.rangeBonus[u] as number);
       let tg = target[u] as number;
       if (tg >= 0) {
         const dx = (z.posX[tg] as number) - x;
         const dy = (z.posY[tg] as number) - y;
+        // Sight: darkness, weather and smoke shorten the range (the lit side counts).
+        const L = s.light;
+        const vr = L.uniform
+          ? range
+          : range * Math.max(L.visAt(x, y), L.visAt(z.posX[tg] as number, z.posY[tg] as number));
         // Lost target (killed by another squad or out of range): search again now instead of idling until the scan.
-        if (!z.alive[tg] || dx * dx + dy * dy > range * range) {
+        if (!z.alive[tg] || dx * dx + dy * dy > vr * vr) {
           tg = -1;
           if (!indirect) U.nextScan[u] = tick;
         }

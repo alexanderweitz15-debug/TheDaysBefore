@@ -7,6 +7,7 @@ import { TICK_RATE } from '../../core/loop';
 import type { ScenarioDef } from '../../core/types/mission';
 import { DAMAGE_TYPES, MUTATIONS, type MutationId } from '../../core/types/research';
 import { MUTATION_RULES, MUTATION_SPECS } from '../../data/mutations';
+import { pushRadio, RE } from '../environment/radio';
 import { ZF_CLIMB } from '../horde/zombie-traits';
 import type { SimState } from '../state';
 
@@ -134,6 +135,7 @@ function activate(s: SimState, m: number, tick: number): void {
   for (let i = 0; i < z.highWater; i++)
     if (z.alive[i] && s.rng.nextFloat() < MUTATION_RULES.existingShare) carry(s, i, m);
   s.codex.unlock(s, MUTATIONS[m] as MutationId);
+  pushRadio(s, RE.mutation, s.sizeM / 2, s.sizeM / 2, m);
 }
 
 /** Every evaluateEveryS: shares over the window, pressure, activation; then the oldest bucket is reused. */

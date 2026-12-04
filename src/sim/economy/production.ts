@@ -15,6 +15,7 @@ import {
   type StockId,
   SUPPLY_START,
 } from '../../data/economy/economy';
+import { BS_BURNING, BS_RUIN } from '../environment/fires';
 import type { SimState } from '../state';
 import {
   BN_INPUT,
@@ -121,6 +122,7 @@ export function repurpose(s: SimState, building: number, kind: EconomyBuildingKi
   const B = s.map.buildings;
   if (!e.active || k === undefined || kind === 'hq' || !Number.isInteger(building)) return false;
   if (building < 0 || building >= B.count || (e.slotOf[building] as number) >= 0) return false;
+  if ((s.fires.bState[building] as number) >= BS_BURNING) return false;
   const spec = ECONOMY_BUILDINGS[kind];
   if (!spec.fromDistricts.includes(DISTRICTS[B.district[building] as number] as never)) return false;
   const f = e.costFactor;
@@ -170,7 +172,8 @@ export function productionFactor(e: Economy): number {
   return f;
 }
 
-const operating = (e: Economy, i: number): boolean => e.alive[i] === 1 && (e.progress[i] as number) >= 1;
+const operating = (e: Economy, i: number): boolean =>
+  e.alive[i] === 1 && e.burning[i] === 0 && (e.progress[i] as number) >= 1;
 const staffShare = (e: Economy, i: number): number => {
   const need = EB_WORKERS[e.kind[i] as number] as number;
   if (e.overrun[i]) return 0;
@@ -185,16 +188,19 @@ function run(s: SimState, i: number, prod: number, pr: number): number {
   let f = staff * prod * pr;
   let bn = staff < 1 ? BN_WORKERS : pr < 1 ? BN_POWER : BN_NONE;
   let inR = 1;
+  // Heat raises fuel use (GDD 7).
+  const fuelUse = s.env.fuelUse;
   for (let r = 0; r < NR; r++) {
-    const need = (EB_IN[k * NR + r] as number) * f * PASS_MIN;
+    const need = (EB_IN[k * NR + r] as number) * f * PASS_MIN * (r === R.fuel ? fuelUse : 1);
     if (need > 0) inR = Math.min(inR, (e.amount[r] as number) / need);
   }
   if (inR < 1 && bn === BN_NONE) bn = BN_INPUT;
   const f0 = f;
   f *= inR;
   for (let r = 0; r < NR; r++) {
-    const want = (EB_IN[k * NR + r] as number) * f0 * PASS_MIN;
-    const use = (EB_IN[k * NR + r] as number) * f * PASS_MIN;
+    const fu = r === R.fuel ? fuelUse : 1;
+    const want = (EB_IN[k * NR + r] as number) * f0 * PASS_MIN * fu;
+    const use = (EB_IN[k * NR + r] as number) * f * PASS_MIN * fu;
     if (want > 0) {
       const a = e.amount[r] as number;
       e.amount[r] = Math.max(0, a - use);
@@ -251,13 +257,28 @@ function closeSupplies(e: Economy, ratio: number): void {
   e.delivered.fill(0);
 }
 
+/** Burning buildings stand idle; a ruin loses its repurposing (the HQ stays). */
+function scanFires(s: SimState): void {
+  const e = s.eco;
+  e.burning.fill(0);
+  const F = s.fires;
+  if (!F.used) return;
+  for (let i = 0; i < e.highWater; i++) {
+    if (!e.alive[i]) continue;
+    const st = F.bState[e.building[i] as number] as number;
+    if (st === BS_BURNING) e.burning[i] = 1;
+    else if (st === BS_RUIN && i !== e.hq) e.release(i);
+  }
+}
+
 export function economyPass(s: SimState): void {
   const e = s.eco;
   e.passes++;
   e.population = s.civilians.count;
   const bonus = e.helperBonus();
+  scanFires(s);
   for (let i = 0; i < e.highWater; i++) {
-    if (!e.alive[i] || (e.progress[i] as number) >= 1) continue;
+    if (!e.alive[i] || e.burning[i] || (e.progress[i] as number) >= 1) continue;
     const t = EB_REPURPOSE_S[e.kind[i] as number] as number;
     e.progress[i] = Math.min(1, (e.progress[i] as number) + ((PASS_MIN * 60) / t) * bonus);
   }
@@ -284,7 +305,9 @@ export function economyPass(s: SimState): void {
   }
   // Fungicide plants draw power too (GDD 9).
   e.powerDemand += s.structures.countDone('fungicide') * STRUCTURE_RULES.fungicide.powerDemand;
-  const ratio = e.powerDemand > 0 ? Math.min(1, e.powerSupply / e.powerDemand) : 1;
+  // Cold raises the demand; a thunderstorm power cut drops the grid (GDD 7).
+  e.powerDemand *= s.env.powerUse;
+  const ratio = s.env.powerCut ? 0 : e.powerDemand > 0 ? Math.min(1, e.powerSupply / e.powerDemand) : 1;
   for (let i = 0; i < e.highWater; i++) {
     if (!operating(e, i)) continue;
     const p = EB_POWER[e.kind[i] as number] as number;
@@ -302,7 +325,8 @@ export function economyPass(s: SimState): void {
     PASS_MIN;
   addBudget(s, tax);
   e.flow[R.money] = (e.flow[R.money] as number) + tax;
-  const food = e.population * POPULATION.foodPerResidentPerMin * e.decreeFactor('foodFactor') * PASS_MIN;
+  const food =
+    e.population * POPULATION.foodPerResidentPerMin * e.decreeFactor('foodFactor') * PASS_MIN * s.env.foodUse;
   e.hungry = e.draw(R.food, food) < food;
   recruit(e);
   closeSupplies(e, ratio);

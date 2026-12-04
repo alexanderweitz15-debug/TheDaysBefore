@@ -166,9 +166,38 @@ export class Hazards {
     return p;
   }
 
+  /** Moves `layer` by one cell (sx, sy in -1..1) with the wind; what leaves the map is gone. */
+  shift(layer: number, sx: number, sy: number): void {
+    if (shiftGrid(this.level, layer * this.cells, this.side, sx, sy)) this.active = true;
+  }
+
   hashArrays(): ArrayBufferView[] {
     return [this.level, this.auraUntil, Float64Array.of(this.water, this.leakUntil, this.nextLeak)];
   }
+}
+
+/**
+ * Shifts the side x side grid at `base` in `a` by (sx, sy) cells in place (each -1..1); cells entering from the
+ * edge are 0. Returns whether anything nonzero remains.
+ */
+export function shiftGrid(a: Float32Array, base: number, side: number, sx: number, sy: number): boolean {
+  let any = false;
+  const ys = sy > 0 ? side - 1 : 0;
+  const ye = sy > 0 ? -1 : side;
+  const yd = sy > 0 ? -1 : 1;
+  const xs = sx > 0 ? side - 1 : 0;
+  const xe = sx > 0 ? -1 : side;
+  const xd = sx > 0 ? -1 : 1;
+  for (let y = ys; y !== ye; y += yd) {
+    const fy = y - sy;
+    for (let x = xs; x !== xe; x += xd) {
+      const fx = x - sx;
+      const v = fx >= 0 && fy >= 0 && fx < side && fy < side ? (a[base + fy * side + fx] as number) : 0;
+      a[base + y * side + x] = v;
+      if (v > 0) any = true;
+    }
+  }
+  return any;
 }
 
 /** Once per second: decay of all layers; the active flag drops when everything is clean. */
@@ -231,7 +260,8 @@ function exposeCivilians(s: SimState, tick: number): void {
   const h = s.hazards;
   const c = s.civilians;
   const turn = s.ct.turnTick;
-  const water = h.water * ENVIRONMENT.water.infectPerS;
+  // Rain spreads it over water, heat speeds bacteria (GDD 7).
+  const water = h.water * ENVIRONMENT.water.infectPerS * s.env.waterSpread * s.outbreak.envFactor;
   const gasDps = ENVIRONMENT.gas.dpsAtFull / 255;
   const gasBase = HZ_GAS * h.cells;
   for (let j = tick % STAGGER; j < c.highWater; j += STAGGER) {

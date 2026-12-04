@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { Command } from '../../core/commands';
 import { createRng } from '../../core/rng';
 import { SAVE_FORMAT_VERSION } from '../../core/types/save';
+import { burnArea } from '../combat/explosion';
+import { forceWeather, setDayPhase, setWind } from '../environment/environment';
+import { igniteBuilding } from '../environment/fires';
 import { CityWorld, restoreWorld } from '../world';
 import { decodeBlock, encodeBlock } from './blocks';
 import { hashOf, missionOptions, runTo, SEED, script } from './save-fixtures';
@@ -47,6 +50,27 @@ describe('save: restore continues bit-identically', () => {
     checkRestores(w, script(w), [9, 300, 401, 1330, 1357, 1362], 1500, 120);
     expect(w.unitCount).toBeGreaterThan(2);
     expect(w.zombieCount).toBeGreaterThan(5);
+  }, 120_000);
+
+  it('environment: weather, wind, night, fires, smoke, light and radio survive a save bit-identically', () => {
+    const w = new CityWorld(SEED, missionOptions());
+    const s = w.s;
+    forceWeather(s, 'thunderstorm');
+    setDayPhase(s, 0.9);
+    setWind(s, 0.5, 9);
+    const F = s.fires;
+    for (let b = 0; b < 6; b++) igniteBuilding(s, b * 7, false);
+    burnArea(s, s.eco.hqX + 40, s.eco.hqY, 6, 10, -1);
+    // 25: fires burning and smoke rising; 255: after weather/wind drift and storm draws; 300: radio entries exist.
+    checkRestores(w, script(w), [25, 255, 300], 420, 100);
+    expect(F.used).toBe(true);
+    expect(w.mission().radio.length).toBeGreaterThan(0);
+    // Fire is part of the hash.
+    const a = new CityWorld(SEED, missionOptions());
+    const b = new CityWorld(SEED, missionOptions());
+    expect(hashOf(a)).toBe(hashOf(b));
+    igniteBuilding(b.s, 3, false);
+    expect(hashOf(a)).not.toBe(hashOf(b));
   }, 120_000);
 
   it('free mode', () => {

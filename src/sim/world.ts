@@ -38,6 +38,11 @@ import { applyUnitCommand, moveUnits } from './combat/unit-move';
 import { missionTick, setupMission } from './economy/mission';
 import { applyMissionCommand, missionView } from './economy/mission-view';
 import { setupEconomy } from './economy/production';
+import { setupEnvironment, updateEnvironment } from './environment/environment';
+import { fireStep } from './environment/fire-damage';
+import { fireField } from './environment/fires';
+import { lightField, updateLight } from './environment/light';
+import { updateRadio } from './environment/radio';
 import type { FlowField } from './horde/flow-field';
 import { ZombieGoals } from './horde/goals';
 import type { AgentPool } from './horde/pool';
@@ -139,6 +144,7 @@ export class CityWorld implements SimWorld {
       setupEconomy(s, sc.startResources ?? {});
       setupMission(s, sc);
       setupResult(s, sc);
+      setupEnvironment(s, { season: sc.season, weather: sc.startWeather, dayPhase: sc.startDayPhase });
     }
   }
 
@@ -208,6 +214,16 @@ export class CityWorld implements SimWorld {
   }
   orders(): { orders: OrderView[]; reserve: ReserveView; garrisons: GarrisonView[] } {
     return orderViews(this.s);
+  }
+
+  /** Bumped when a building state (intact, damaged, burning, ruin) changes. */
+  get buildingStatesVersion(): number {
+    return this.s.fires.version;
+  }
+
+  /** Per city building: index into BUILDING_STATES (0 intact, 1 damaged, 2 burning, 3 ruin). */
+  buildingStates(): Uint8Array {
+    return this.s.fires.bState.slice();
   }
 
   mission(): MissionView {
@@ -286,6 +302,7 @@ export class CityWorld implements SimWorld {
     const s = this.s;
     s.tick = tick;
     missionTick(s, tick);
+    updateEnvironment(s, tick);
     if (s.mission.active) updateExpeditions(s, tick);
     perceive(s, tick);
     s.noise.decay(tick);
@@ -305,6 +322,7 @@ export class CityWorld implements SimWorld {
       s.rng,
       this.routineParams,
       CELL_SIZE_M,
+      s.fires.any ? s.fires.burning : null,
     );
     moved += moveFlight(s, tick);
     if (s.civiliansDirty || (moved > 0 && tick % ENGINE.civilianHashInterval === 0)) {
@@ -331,10 +349,13 @@ export class CityWorld implements SimWorld {
     advanceInfection(s);
     advanceUnitInfection(s);
     updateHazards(s, tick);
+    fireStep(s, tick);
+    updateLight(s, tick);
     updateSewer(s, tick);
     updateMutation(s, tick);
     updateStructures(s, tick);
     evaluateOutcome(s, tick);
+    updateRadio(s, tick);
     s.stats.record(s, tick);
     s.zones.publish(tick);
     this.completedTicks = tick + 1;
@@ -388,6 +409,11 @@ export class CityWorld implements SimWorld {
         cellSizeM: h.cellM,
         data: hazardField(h, kind),
       };
+    }
+    if (kind === 'fire' || kind === 'smoke' || kind === 'light') {
+      const F = s.fires;
+      const data = kind === 'light' ? lightField(s.light) : fireField(F, kind);
+      return { kind, widthCells: F.side, heightCells: F.side, cellSizeM: F.cellM, data };
     }
     const data = new Uint8Array(n * n);
     for (let i = 0; i < n * n; i++) data[i] = Math.min(255, s.zombieCells[i] as number);

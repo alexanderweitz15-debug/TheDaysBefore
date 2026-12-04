@@ -53,6 +53,8 @@ export class Outbreak {
   y = 0;
   /** Multiplier on the infection chance from research (antibiotics). */
   infectFactor = 1;
+  /** Multiplier on the infection chance from the weather (bacterial: heat). */
+  envFactor = 1;
 
   get started(): boolean {
     return this.startTick >= 0;
@@ -75,11 +77,11 @@ export class Outbreak {
 
   /** Infection chance per hit at `tick`. */
   infectChance(tick: number): number {
-    if (this.familyIndex === FAMILY_VIRAL && this.infectFactor === 1)
+    if (this.familyIndex === FAMILY_VIRAL && this.infectFactor === 1 && this.envFactor === 1)
       return tick < this.slowUntil
         ? VIRAL.infectChance * PATIENT_ZERO.slowdownInfectFactor
         : VIRAL.infectChance;
-    const c = this.spec.infectChance * this.infectFactor;
+    const c = this.spec.infectChance * this.infectFactor * this.envFactor;
     return tick < this.slowUntil ? c * PATIENT_ZERO.slowdownInfectFactor : c;
   }
 

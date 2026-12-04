@@ -125,6 +125,10 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
   const sight2 = p.sightM * p.sightM;
   const hw = z.highWater;
   const label = s.reach.label;
+  const envSpeed = s.env.speedByType;
+  // GDD 8 rule 6: burning ground blocks zombies without a target (rushing a close target goes through).
+  const fires = s.fires.any;
+  const burning = s.fires.burning;
 
   for (let i = 0; i < hw; i++) {
     if (!alive[i]) continue;
@@ -252,7 +256,7 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
       }
     }
 
-    let speed = (TYPE_SPEED[type] as number) * (speedMul[i] as number);
+    let speed = (TYPE_SPEED[type] as number) * (speedMul[i] as number) * (envSpeed[type] as number);
     if (aura2 >= 0 && i !== pz) {
       const ax = x - pzX;
       const ay = y - pzY;
@@ -272,19 +276,29 @@ export function moveZombies(s: SimState, p: ZombieMoveParams, tick: number): voi
 
     // Crows fly and climbers climb over structures (terrain still blocks).
     const walkable = tf & TF_FLY || (flags[i] as number) & ZF_CLIMB ? terrainWalk : zombieWalk;
+    const avoid = fires && t < 0 && ut < 0 && !(tf & TF_FLY) && !burning[c0];
     // Move; never into buildings, water or full cells. Slide along one axis if the diagonal is blocked.
     // Round to float32 first so the cell matches the stored position exactly.
     let nx = Math.fround(Math.min(Math.max(x + vx * p.dt, 0), maxXY));
     let ny = Math.fround(Math.min(Math.max(y + vy * p.dt, 0), maxXY));
     let nc = Math.floor(ny / cellM) * n + Math.floor(nx / cellM);
-    if (nc !== c0 && !(walkable[nc] && (zombieCells[nc] as number) < p.maxPerCell)) {
+    if (
+      nc !== c0 &&
+      !(walkable[nc] && (zombieCells[nc] as number) < p.maxPerCell && !(avoid && burning[nc]))
+    ) {
       const cx = Math.floor(y / cellM) * n + Math.floor(nx / cellM);
       const cy = Math.floor(ny / cellM) * n + Math.floor(x / cellM);
-      if (cx === c0 || (walkable[cx] && (zombieCells[cx] as number) < p.maxPerCell)) {
+      if (
+        cx === c0 ||
+        (walkable[cx] && (zombieCells[cx] as number) < p.maxPerCell && !(avoid && burning[cx]))
+      ) {
         ny = y;
         vy = 0;
         nc = cx;
-      } else if (cy === c0 || (walkable[cy] && (zombieCells[cy] as number) < p.maxPerCell)) {
+      } else if (
+        cy === c0 ||
+        (walkable[cy] && (zombieCells[cy] as number) < p.maxPerCell && !(avoid && burning[cy]))
+      ) {
         nx = x;
         vx = 0;
         nc = cy;
