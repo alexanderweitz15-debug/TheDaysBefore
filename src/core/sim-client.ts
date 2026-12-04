@@ -56,6 +56,8 @@ export class SimClient implements SimView, CommandSink {
   private currAt = 0;
   private snapshotListeners: ((s: SnapshotView) => void)[] = [];
   private mapListeners: ((m: CityMapData) => void)[] = [];
+  private atmosphereListeners: ((fields: DebugField[]) => void)[] = [];
+  private buildingStateListeners: ((states: Uint8Array) => void)[] = [];
   private worker: Worker;
 
   constructor(
@@ -183,6 +185,22 @@ export class SimClient implements SimView, CommandSink {
     };
   }
 
+  /** Fire, smoke and light grids (M7), about twice per second. */
+  onAtmosphere(cb: (fields: DebugField[]) => void): () => void {
+    this.atmosphereListeners.push(cb);
+    return () => {
+      this.atmosphereListeners = this.atmosphereListeners.filter((l) => l !== cb);
+    };
+  }
+
+  /** Building states per map building (0 intact, 1 damaged, 2 burning, 3 ruin), on change. */
+  onBuildingStates(cb: (states: Uint8Array) => void): () => void {
+    this.buildingStateListeners.push(cb);
+    return () => {
+      this.buildingStateListeners = this.buildingStateListeners.filter((l) => l !== cb);
+    };
+  }
+
   onZones(cb: (z: ZoneView[]) => void): () => void {
     this.zoneListeners.push(cb);
     cb(this.zones);
@@ -218,6 +236,12 @@ export class SimClient implements SimView, CommandSink {
         return;
       case 'debugField':
         this.debugField = msg.field;
+        return;
+      case 'atmosphere':
+        for (const l of this.atmosphereListeners) l(msg.fields);
+        return;
+      case 'buildingStates':
+        for (const l of this.buildingStateListeners) l(msg.states);
         return;
       case 'mission':
         this.mission = msg.mission;

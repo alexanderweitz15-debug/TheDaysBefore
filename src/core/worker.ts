@@ -3,7 +3,7 @@ import { createWorld, restoreWorld } from '../sim/world';
 import { hashHex } from './hash';
 import { SimHost } from './sim-host';
 import type { FromWorker, SimStats, ToWorker } from './types/messages';
-import type { DebugFieldKind } from './types/sim';
+import type { DebugField, DebugFieldKind } from './types/sim';
 import { snapshotByteLength, writeSnapshotHeader } from './types/snapshot';
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -52,6 +52,10 @@ let debriefSent = false;
 let sentOrdersVersion = -1;
 let ordersSentAt = 0;
 let pumping = false;
+const ATMOSPHERE_RESEND_TICKS = 10;
+const ATMOSPHERE_KINDS = ['fire', 'smoke', 'light'] as const;
+let atmosphereSentAt = -1000;
+let sentBuildingStatesVersion = -1;
 
 function post(msg: FromWorker, transfer: Transferable[] = []): void {
   scope.postMessage(msg, transfer);
@@ -128,6 +132,24 @@ function sendSnapshot(h: SimHost): void {
     unitsSentCount = w.unitCount;
     post({ type: 'units', units: w.units() });
   }
+  if (h.tick - atmosphereSentAt >= ATMOSPHERE_RESEND_TICKS) {
+    atmosphereSentAt = h.tick;
+    const fields: DebugField[] = [];
+    for (const k of ATMOSPHERE_KINDS) {
+      const f = w.debugField(k);
+      if (f) fields.push(f);
+    }
+    if (fields.length > 0)
+      post(
+        { type: 'atmosphere', fields },
+        fields.map((f) => f.data.buffer),
+      );
+  }
+  if (w.buildingStatesVersion !== sentBuildingStatesVersion) {
+    sentBuildingStatesVersion = w.buildingStatesVersion;
+    const states = w.buildingStates();
+    post({ type: 'buildingStates', states }, [states.buffer]);
+  }
   stats.tick = h.tick;
   stats.speed = h.loop.speed;
   stats.zombies = counts.zombies;
@@ -179,6 +201,8 @@ function startRunning(h: SimHost): void {
   sentZonesVersion = -1;
   sentStructuresVersion = -1;
   sentOrdersVersion = -1;
+  sentBuildingStatesVersion = -1;
+  atmosphereSentAt = -1000;
   lastTime = performance.now();
   windowStart = lastTime;
   sendSnapshot(h);

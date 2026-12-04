@@ -1,5 +1,6 @@
 // Mission phases, economy and population as seen by UI (GDD 6). Structured-cloned once per second.
 import type { EconomyBuildingKind, PathogenFamily, ResourceId, SupplyId } from '../commands';
+import type { EnvironmentView, RadioMessage, Season, WeatherKind } from './environment';
 import type { CitySize } from './map';
 import type { MissionOutcome, ObjectiveView, ScoreView } from './outcome';
 import type { RegimentView } from './regiments';
@@ -89,6 +90,10 @@ export interface MissionView {
   sewer: SewerView;
   mutation: MutationView;
   codex: CodexView;
+  /** Day/night, weather, wind, forecast, power grid (GDD 5, 7; M7). */
+  environment: EnvironmentView;
+  /** Latest radio messages, newest last (at most RADIO_LOG_SIZE from data). Text by key and tone preset in the UI. */
+  radio: RadioMessage[];
 }
 
 /** Scenario file (GDD 6 Szenario-Parameter), validated with zod in src/data/scenarios. */
@@ -119,4 +124,10 @@ export interface ScenarioDef {
   unlosable?: boolean;
   /** Challenges only (GDD 10 Niederlage). */
   timeLimitS?: number;
+  /** Season drives weather probabilities (GDD 7); default from data. */
+  season?: Season;
+  /** Weather at mission start; default 'clear'. */
+  startWeather?: WeatherKind;
+  /** Day phase at mission start 0..1 (0.5 = noon); default from data. */
+  startDayPhase?: number;
 }

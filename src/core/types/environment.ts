@@ -1,5 +1,4 @@
-// Day/night, weather, fire and radio messages (GDD 5 Atmosphäre, 7 Wetter und Tageszeit). Wired into
-// MissionView/Snapshot when M7 starts; kept separate until then so M5c/M6 work is not disturbed.
+// Day/night, weather, fire and radio messages (GDD 5 Atmosphäre, 7 Wetter und Tageszeit). Part of MissionView (M7).
 
 export const WEATHER_KINDS = ['clear', 'rain', 'fog', 'snow', 'storm', 'heat', 'thunderstorm'] as const;
 export type WeatherKind = (typeof WEATHER_KINDS)[number];
@@ -27,7 +26,7 @@ export interface EnvironmentView {
   gridPowered: boolean;
 }
 
-/** Burning cells for render (fire, smoke). Sent as debug-style field 'fire' / 'smoke' (0..255 per 8 m cell). */
+/** Atmosphere grids for render, sent like debug fields ('fire', 'smoke', 'light': 0..255 per cell). */
 export type AtmosphereFieldKind = 'fire' | 'smoke' | 'light';
 
 /** Radio log entry (GDD 5 Ton-Presets, 7 Funklog). Text comes from src/data/radio/ by key and tone preset. */

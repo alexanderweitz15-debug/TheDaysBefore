@@ -45,6 +45,10 @@ export type FromWorker =
   | { type: 'map'; map: CityMapData; worldGenMs: number }
   | { type: 'snapshot'; buffer: ArrayBuffer; stats: SimStats }
   | { type: 'debugField'; field: DebugField }
+  /** Atmosphere grids for render (fire, smoke, light), sent every ATMOSPHERE_RESEND_TICKS (M7). */
+  | { type: 'atmosphere'; fields: DebugField[] }
+  /** Building states per map building (0 intact, 1 damaged, 2 burning, 3 ruin), sent on change. */
+  | { type: 'buildingStates'; states: Uint8Array }
   | { type: 'zones'; zones: ZoneView[] }
   | { type: 'units'; units: UnitView[] }
   | { type: 'structures'; structures: StructureView[] }

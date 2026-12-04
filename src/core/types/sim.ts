@@ -18,7 +18,10 @@ export type DebugFieldKind =
   | 'safety'
   | 'spores'
   | 'contamination'
-  | 'gas';
+  | 'gas'
+  | 'fire'
+  | 'smoke'
+  | 'light';
 
 /** Debug overlay grid. flow: direction 0..7 (E, NE, N, NW, W, SW, S, SE), 255 = none. density: agents per cell. */
 export interface DebugField {
@@ -48,6 +51,9 @@ export interface SimWorld {
   /** Increments when structures are added/removed/change state; hp is resent once per second. */
   readonly structuresVersion: number;
   structures(): StructureView[];
+  /** City building states (GDD 5): per map building 0 intact, 1 damaged, 2 burning, 3 ruin. Version bumps on change. */
+  readonly buildingStatesVersion: number;
+  buildingStates(): Uint8Array;
   /** Order system (no RTS): orders, reserve and garrisons. Changes bump ordersVersion; resent once per second. */
   readonly ordersVersion: number;
   orders(): { orders: OrderView[]; reserve: ReserveView; garrisons: GarrisonView[] };
