@@ -267,3 +267,5 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 01:12 | - | hook | KOMPAKT | Kontext kompaktiert, Wiederherstellung nötig | - | -
 2026-12-04 01:35 | M6 | sim-engine | FERTIG | Konter-Balance: viral MG +44 %, bakteriell ABC, Pilz Flammen +108 %, chemisch Mörser; parasitär verfehlt (Flammen statt Scharfschützen, it.fails); Pilz-Fruchtkörper-Regel | src/sim/ src/data/ bench/counters.ts | check sauber, 456 grün, Bench im Ziel (30k 11,7 ms)
 2026-12-04 01:35 | M6 | hauptagent | ENTSCHEIDUNG | Parasitär-Ziel Pioniere (selbstständiges Kanaldeckel-Versiegeln) im eigenen Szenario; counters.test.ts in SLOW; GDD-Abweichungen in PROPOSALS | docs/DECISIONS.md vitest.config.ts docs/PROPOSALS.md | -
+2026-12-04 01:45 | M6 | hauptagent | COMMIT | Konter-Balance auf main (check sauber, 456 grün, Build ok) | src/sim/ src/data/ bench/ | 9cd0554 a0c723f
+2026-12-04 01:45 | M6 | sim-engine | AUFTRAG | Parasitär: Pioniere versiegeln Kanaldeckel selbstständig, eigenes Szenario; Bench-Anstieg 9,4 auf 11,7 ms prüfen | src/sim/ src/data/ | -
