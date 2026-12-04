@@ -7,7 +7,7 @@ import type { ScenarioDef } from '../../core/types/mission';
 import { PREVIEW_SIZE_PX } from '../../data/hud-economy';
 import { PRECISE_HINT_DIFFICULTIES, SCENARIOS, SCORE_MULTIPLIER } from '../../data/scenarios';
 import { palette, toCss } from '../../render/palette';
-import { t, tryT } from '../i18n';
+import { hasKey, t, tryT } from '../i18n';
 import { startScenario } from '../session';
 import { briefingOpen, briefingScenarioId, menuVisible } from '../ui-state';
 
@@ -155,6 +155,9 @@ export function Briefing() {
         <div class="sz-briefing__text">
           <h3>{key(scenario, 'name')}</h3>
           <p>{key(scenario, 'briefing')}</p>
+          {hasKey(`scenario.${scenario.textKey}.hint`) && (
+            <p class="sz-briefing__hint">{tryT(`scenario.${scenario.textKey}.hint`)}</p>
+          )}
           <dl class="sz-briefing__facts">
             <dt>{t('briefing.map')}</dt>
             <dd>{t(`size.${scenario.size}`)}</dd>

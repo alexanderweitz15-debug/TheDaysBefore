@@ -19,11 +19,11 @@ export const LESSON_1: Lesson = {
     farmDurationS: 60,
     classicStart: true,
     startResources: { money: 9000, material: 1300, personnel: 50 },
-    population: 340,
+    population: 1500,
     difficulty: 'easy',
     unlosable: true,
     victory: { kinds: ['evacuation'], all: false },
-    evacuationShare: 0.59,
+    evacuationShare: 0.134,
     medals: { bronze: 500, silver: 1500, gold: 3000 },
   }),
   steps: [

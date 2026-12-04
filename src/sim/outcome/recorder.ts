@@ -153,7 +153,9 @@ export class DebriefRecorder {
     }
     if (tick % TICK_RATE !== 0 || !s.outbreak.started) return;
     const e = s.eco;
-    if (e.active && this.ammoOutTick < 0 && (e.amount[R.ammo] as number) < 1) {
+    // With the HQ base supply (M5d) the stock refills each pass: short deliveries (coverage < 1) also count as out.
+    const ammoOut = (e.amount[R.ammo] as number) < 1 || (e.coverage[R.ammo] as number) < 1;
+    if (e.active && this.ammoOutTick < 0 && ammoOut) {
       this.ammoOutTick = tick;
       this.moment('ammoOut', tick, e.hqX, e.hqY);
     }

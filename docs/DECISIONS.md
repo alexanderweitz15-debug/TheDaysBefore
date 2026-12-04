@@ -47,3 +47,10 @@ Scharfschützen sind gegen parasitäre Horden nicht als bester Konter zu balanci
 ## 2026-12-04 Feuer wirkt auf alle (M7)
 Brennende Zellen schaden Zombies, Zivilisten und Soldaten (dps aus Daten); Leichen verbrennen. Wirtschaftsgebäude, die brennen, produzieren nicht; Ruinen verlieren die Umwidmung. Grund: GDD 5/8 nennen Feuer als Barriere und Konter; ohne Schaden wäre es nur Kulisse. Balance-Folgen werden mit dem Konter-Vergleich nachgemessen.
 - Nachtrag 2026-12-04 (Werte): Feuerschaden je Sekunde Zombie 0,75, Zivilist 20, Trupp-Mitglied 2; Brandtrupp immun (Schutzausrüstung); Garnisonen in Gebäuden ausgenommen. Zombie-Wert klein, weil Feuer sonst den Pilz-/Viral-Konter verdrängt; Feuer wirkt gegen Zombies vor allem als Barriere.
+
+## 2026-12-04 M5d Gewinnbarkeit (Bot-Ergebnis)
+- HQ-Grundversorgung (Munition 600, Treibstoff 10, Nahrung 20 je Minute; überranntes HQ liefert nichts) übernommen.
+- Ursache statt Ziel: 30 Tiere je Ausbruch (virale Hunde 8 m/s) machen jeden Ausbruch sofort stadtweit. Tiere werden reduziert und kommen verzögert (Daten); danach wird geprüft, ob L2 mit Ausrottung in 8–12 min (GDD 15) gewinnbar ist. Nur wenn nicht, bleibt "Halten 300 s".
+- Quellbach: Evakuierungsanteil 0,3 statt 0,6 freigegeben, weil der Stausee-Weg (bakteriell) für Neulinge nicht erkennbar ist; Briefing soll auf das Wasserwerk hinweisen (GDD 8 Konter).
+- Beobachtung für Balancing M10/M11: Kostenlose Schutzzonen entscheiden L2/Quellbach stärker als Regimenter.
+- 2026-12-04 Nachtrag M5d: Lektion 2 gewinnt mit "Halten 300 s" (Ausrottung nach Tier-Fix nur auf 2 von 3 Seeds gewinnbar). Tiere: 6 je Ausbruch, Freisetzung nach 120 s, Hund 6 m/s.

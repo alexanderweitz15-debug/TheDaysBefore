@@ -303,3 +303,9 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 07:38 | M7 | hauptagent | ABNAHME | M7 abgenommen (Sim-Leistung, Effekt-Schalter, Funk-Vollständigkeit); Render-FPS echte GPU offen; Bericht docs/progress/M7.md | - | a390162..40aba85
 2026-12-04 07:38 | M5 | sim-engine | AUFTRAG | M5d-A Neulings-Bot gewinnt L1/L2/Quellbach, HQ-Grundversorgung, Lektions-/Szenariowerte | src/sim/ src/data/scenarios/ src/data/tutorial/ | -
 2026-12-04 07:48 | M7 | hauptagent | CI | Pages-CI grün, M7 live | .github/workflows/pages.yml | run 47290908719
+2026-12-04 08:45 | M5 | sim-engine | FERTIG | M5d-A Neulings-Bot gewinnt L1/L2/Quellbach je 2 Seeds, Nichtstun verliert L2/Quellbach; HQ-Grundversorgung; L2 hold, Quellbach evac 0,3 | src/sim/bots/ src/data/ | 528 grün
+2026-12-04 08:45 | M5 | hauptagent | ENTSCHEIDUNG | Tiere-Ursache beheben statt L2-Ziel senken; Quellbach 0,3 frei; Schutzzonen-Dominanz in Balancing | docs/DECISIONS.md | -
+2026-12-04 08:46 | M5 | helfer-tests | FIX | m5-run3 Test 3 neu: Gebäudekapazität im 240-m-Umkreis des HQ >= Lektionsziel, normales it, grün | tests/m5-run3.test.ts | -
+2026-12-04 08:49 | - | hook | KOMPAKT | Kontext kompaktiert, Wiederherstellung nötig | - | -
+2026-12-04 09:23 | M5 | sim-engine | FERTIG | Tiere 6 je Ausbruch, Freisetzung nach 120 s, Hund 6 m/s; L2 Ausrottung 2/3 Seeds -> bleibt hold 300 s; Konter halten; Quellbach-Hinweis-Key | src/data/zombies/types.ts src/sim/ | 527 grün
+2026-12-04 09:23 | M5 | hauptagent | ENTSCHEIDUNG | L2 Sieg "Halten 300 s" freigegeben (Wirtschaftslektion, Ausrottung nur 2/3 Seeds); Briefing zeigt Szenario-Hinweis; Bot-Tests in SLOW | src/ui/screens/briefing.tsx vitest.config.ts | -

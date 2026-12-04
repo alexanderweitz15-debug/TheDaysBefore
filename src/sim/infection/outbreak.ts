@@ -53,6 +53,8 @@ export class Outbreak {
   y = 0;
   /** Multiplier on the infection chance from research (antibiotics). */
   infectFactor = 1;
+  /** Tick at which the infected animals appear (missions), -1 if none are due. */
+  animalsAt = -1;
   /** Multiplier on the infection chance from the weather (bacterial: heat). */
   envFactor = 1;
 
@@ -169,6 +171,6 @@ export class Outbreak {
 
   /** Extended state (M6), hashed once in use. */
   extHashValues(): number[] {
-    return [this.x, this.y, this.infectFactor];
+    return [this.x, this.y, this.infectFactor, this.animalsAt];
   }
 }

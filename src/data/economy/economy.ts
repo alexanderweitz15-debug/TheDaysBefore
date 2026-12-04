@@ -31,6 +31,8 @@ export const ECONOMY_BUILDINGS: Record<EconomyBuildingKind, EconomyBuildingSpec>
     repurposeS: 0,
     workers: 0,
     power: 0,
+    /** Base supply (M5d): the HQ delivers ammo, fuel and food on its own, so supplies never start at 0 %. */
+    outputsPerMin: { ammo: 600, fuel: 10, food: 20 },
     storage: { money: 1e9, material: 2000, fuel: 1000, ammo: 2000, medicine: 500, food: 3000 },
   },
   steelworks: {

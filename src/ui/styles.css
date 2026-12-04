@@ -1848,3 +1848,9 @@ fieldset.sz-context__group {
   padding: 0.35rem 0.75rem;
   font-size: 0.8125rem;
 }
+
+/* Scenario hint in the briefing (e.g. Quellbach: secure the waterworks). */
+.sz-briefing__hint {
+  border-left: 2px solid var(--sz-warn);
+  padding-left: 8px;
+}

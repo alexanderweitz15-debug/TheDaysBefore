@@ -6,7 +6,7 @@ import { emptyWorld, unitAt } from '../combat/test-fixtures';
 import { loseMorale } from '../combat/unit-damage';
 import { R } from './economy';
 import { PASS_MIN, productionFactor } from './production';
-import { missionWorld, passes, send } from './test-fixtures';
+import { missionWorld, passes, send, withoutBaseSupply } from './test-fixtures';
 
 const assign = (w: ReturnType<typeof missionWorld>, workers: number, conscripts: number, helpers: number) =>
   send(w, { playerId: 0, type: 'AssignWorkers', payload: { workers, conscripts, helpers } });
@@ -75,27 +75,29 @@ describe('population: assignment', () => {
 });
 
 describe('population: morale', () => {
-  it('morale moves toward the sum of its factors at ratePerMin; hunger and conscription lower it', () => {
-    const fed = missionWorld();
-    const hungry = missionWorld();
-    hungry.s.eco.amount[R.food] = 0;
-    const drafted = missionWorld();
-    assign(drafted, 30, 50, 0);
-    for (const w of [fed, hungry, drafted]) passes(w, 60);
-    expect(factor(fed, 'food')).toBe(MORALE.foodOk);
-    expect(factor(hungry, 'food')).toBe(MORALE.hunger);
-    expect(factor(drafted, 'conscription')).toBe(-5 * POPULATION.conscriptMoralePenaltyPer10Pct);
-    // One minute moves at most ratePerMin.
-    expect(Math.abs(fed.s.eco.morale - MORALE.start)).toBeLessThanOrEqual(MORALE.ratePerMin + 1e-6);
-    for (const w of [fed, hungry, drafted]) passes(w, 120);
-    expect(hungry.s.eco.morale).toBeLessThan(fed.s.eco.morale);
-    expect(drafted.s.eco.morale).toBeLessThan(fed.s.eco.morale);
-    const sum = fed.mission().moraleFactors.reduce((a, f) => a + f.value, 0);
-    // Close to the target it settles there.
-    fed.s.eco.morale = sum - 0.05;
-    passes(fed, 2);
-    expect(fed.s.eco.morale).toBeCloseTo(Math.min(100, Math.max(0, sum)), 3);
-  });
+  // Hunger needs an empty food stock: the HQ base supply (M5d) is off here.
+  it('morale moves toward the sum of its factors at ratePerMin; hunger and conscription lower it', () =>
+    withoutBaseSupply(() => {
+      const fed = missionWorld();
+      const hungry = missionWorld();
+      hungry.s.eco.amount[R.food] = 0;
+      const drafted = missionWorld();
+      assign(drafted, 30, 50, 0);
+      for (const w of [fed, hungry, drafted]) passes(w, 60);
+      expect(factor(fed, 'food')).toBe(MORALE.foodOk);
+      expect(factor(hungry, 'food')).toBe(MORALE.hunger);
+      expect(factor(drafted, 'conscription')).toBe(-5 * POPULATION.conscriptMoralePenaltyPer10Pct);
+      // One minute moves at most ratePerMin.
+      expect(Math.abs(fed.s.eco.morale - MORALE.start)).toBeLessThanOrEqual(MORALE.ratePerMin + 1e-6);
+      for (const w of [fed, hungry, drafted]) passes(w, 120);
+      expect(hungry.s.eco.morale).toBeLessThan(fed.s.eco.morale);
+      expect(drafted.s.eco.morale).toBeLessThan(fed.s.eco.morale);
+      const sum = fed.mission().moraleFactors.reduce((a, f) => a + f.value, 0);
+      // Close to the target it settles there.
+      fed.s.eco.morale = sum - 0.05;
+      passes(fed, 2);
+      expect(fed.s.eco.morale).toBeCloseTo(Math.min(100, Math.max(0, sum)), 3);
+    }));
 
   it('strikes below strikeBelow, a bonus and volunteers above volunteersAbove', () => {
     const w = missionWorld();

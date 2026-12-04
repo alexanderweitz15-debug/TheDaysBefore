@@ -17,11 +17,14 @@ export const LESSON_2: Lesson = {
     pathogen: 'viral',
     patientZeroSite: 'hospital',
     farmDurationS: 240,
+    population: 1200,
     classicStart: false,
     startResources: { money: 5000, material: 300, personnel: 50 },
     difficulty: 'easy',
     unlosable: true,
-    victory: { kinds: ['eradication'], all: false },
+    // A small outbreak (GDD 15): a small town, the core held for five minutes after the outbreak.
+    victory: { kinds: ['hold'], all: false },
+    holdUntilS: 300,
     medals: { bronze: 500, silver: 1500, gold: 3000 },
   }),
   steps: [
