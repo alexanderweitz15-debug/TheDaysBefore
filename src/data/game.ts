@@ -15,9 +15,36 @@ export type GraphicsPreset = (typeof GRAPHICS_PRESETS)[number];
 
 /** Values a graphics preset sets (the rest of the graphics options stay as they are). */
 export const GRAPHICS_PRESET_VALUES = {
-  low: { particles: 'low', buildings3d: false, spriteLimit: 8000, corpseLimit: 1000, renderScale: 75 },
-  medium: { particles: 'medium', buildings3d: true, spriteLimit: 15000, corpseLimit: 3000, renderScale: 100 },
-  high: { particles: 'high', buildings3d: true, spriteLimit: 25000, corpseLimit: 8000, renderScale: 100 },
+  low: {
+    particles: 'low',
+    buildings3d: false,
+    spriteLimit: 8000,
+    corpseLimit: 1000,
+    renderScale: 75,
+    lighting: 'simple',
+    weatherFx: 'off',
+    fireSmoke: 'simple',
+  },
+  medium: {
+    particles: 'medium',
+    buildings3d: true,
+    spriteLimit: 15000,
+    corpseLimit: 3000,
+    renderScale: 100,
+    lighting: 'simple',
+    weatherFx: 'reduced',
+    fireSmoke: 'simple',
+  },
+  high: {
+    particles: 'high',
+    buildings3d: true,
+    spriteLimit: 25000,
+    corpseLimit: 8000,
+    renderScale: 100,
+    lighting: 'full',
+    weatherFx: 'full',
+    fireSmoke: 'full',
+  },
 } as const;
 
 /** Estimated performance cost per option (GDD 13: low, medium, high). */
@@ -28,12 +55,17 @@ export const COST_LEVEL = {
   corpseLimit: 'medium',
   renderScale: 'high',
   fpsLimit: 'low',
+  lighting: 'medium',
+  weatherFx: 'medium',
+  fireSmoke: 'medium',
 } as const;
 
 export const SAVE_SLOT_PREFIX = 'manual-';
 export const MAX_SAVE_LABEL = 48;
 /** Poll interval for the autosave timer and the phase watcher (ms). */
 export const AUTOSAVE_POLL_MS = 1000;
+/** Minimum real time between two phase autopauses (outbreak, then defense). */
+export const AUTOPAUSE_COOLDOWN_MS = 20_000;
 
 /** Bindable actions with default key codes (KeyboardEvent.code). Camera pan keys come as pairs. */
 export const KEY_ACTIONS = [
@@ -51,6 +83,7 @@ export const KEY_ACTIONS = [
   'population',
   'research',
   'expeditions',
+  'thermal',
   'panUp',
   'panDown',
   'panLeft',
@@ -73,6 +106,7 @@ export const DEFAULT_KEYS: Record<KeyAction, string> = {
   population: 'KeyP',
   research: 'KeyR',
   expeditions: 'KeyE',
+  thermal: 'KeyT',
   panUp: 'KeyW',
   panDown: 'KeyS',
   panLeft: 'KeyA',

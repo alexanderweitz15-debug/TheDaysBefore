@@ -1,5 +1,6 @@
 // Transient UI state shared between screens.
 import { signal } from '@preact/signals';
+import type { GameSpeed } from '../core/commands';
 import type { ScenarioDef } from '../core/types/mission';
 import type { DebriefData } from '../core/types/outcome';
 import type { CodexId, CodexRubric } from '../data/codex';
@@ -67,3 +68,8 @@ export const codexSelected = signal<CodexId | null>(null);
 /** Expedition window: chosen target id and the regiment to send. */
 export const expeditionTarget = signal<string | null>(null);
 export const expeditionRegiment = signal<number | null>(null);
+
+/** Speed to return to when the player resumes with the pause key (also after an autopause). */
+export const resumeSpeed = { value: 1 as GameSpeed };
+/** Phase that triggered the current autopause, null for a manual pause. */
+export const autoPauseReason = signal<'outbreak' | 'defense' | null>(null);

@@ -1,5 +1,7 @@
 import type { GameSpeed } from '../../core/commands';
 import { AUTOSAVE_OPTIONS, COST_LEVEL, DEFAULT_SPEEDS, FPS_LIMITS, GRAPHICS_PRESETS } from '../../data/game';
+import { TONE_PRESETS, type TonePreset } from '../../data/radio/messages';
+import { FIRE_SMOKE_LEVELS, LIGHTING_LEVELS, WEATHER_FX_LEVELS } from '../../data/render-atmosphere';
 import { numberLocale, t } from '../i18n';
 import { settingsOpen, settingsTab } from '../ui-state';
 import { KeyBindings } from './key-bindings';
@@ -31,7 +33,9 @@ interface SliderProps {
     | 'volEffects'
     | 'volAmbient'
     | 'volUi'
-    | 'volHorde';
+    | 'volHorde'
+    | 'volMusic'
+    | 'volRadio';
   unit?: string;
   label: string;
   tip: string;
@@ -48,6 +52,8 @@ const LIMIT_OF = {
   volAmbient: SETTING_LIMITS.volume,
   volUi: SETTING_LIMITS.volume,
   volHorde: SETTING_LIMITS.volume,
+  volMusic: SETTING_LIMITS.volume,
+  volRadio: SETTING_LIMITS.volume,
 } as const;
 
 /** Performance cost badge (GDD 13: low, medium, high) with text, not color alone. */
@@ -96,6 +102,7 @@ interface CheckProps {
     | 'confirmRemoval'
     | 'screenShake'
     | 'noFlashes'
+    | 'vignette'
     | 'autopause'
     | 'confirmLeave'
     | 'monoAudio'
@@ -170,7 +177,7 @@ const TABS = ['game', 'graphics', 'audio', 'controls', 'interface'] as const;
 type Tab = (typeof TABS)[number];
 
 const TAB_KEYS: Record<Tab, readonly (keyof Settings)[]> = {
-  game: ['gameSpeed', 'autopause', 'autosaveMin', 'confirmLeave', 'confirmRemoval'],
+  game: ['tonePreset', 'gameSpeed', 'autopause', 'autosaveMin', 'confirmLeave', 'confirmRemoval'],
   graphics: [
     'graphicsPreset',
     'renderScale',
@@ -182,8 +189,22 @@ const TAB_KEYS: Record<Tab, readonly (keyof Settings)[]> = {
     'violence',
     'screenShake',
     'noFlashes',
+    'lighting',
+    'weatherFx',
+    'fireSmoke',
+    'vignette',
   ],
-  audio: ['volMaster', 'volEffects', 'volAmbient', 'volUi', 'volHorde', 'monoAudio', 'muteInBackground'],
+  audio: [
+    'volMaster',
+    'volEffects',
+    'volAmbient',
+    'volUi',
+    'volHorde',
+    'volMusic',
+    'volRadio',
+    'monoAudio',
+    'muteInBackground',
+  ],
   controls: ['keys', 'edgeScroll', 'cameraSpeed'],
   interface: ['language', 'uiScale', 'perfOverlay', 'unitBars', 'patternMode', 'reducedMotion', 'devTools'],
 };
@@ -191,6 +212,15 @@ const TAB_KEYS: Record<Tab, readonly (keyof Settings)[]> = {
 function TabGame() {
   return (
     <>
+      <Select
+        id="tonePreset"
+        label={t('settings.tonePreset')}
+        tip={t('settings.tonePreset.tip')}
+        value={settings.tonePreset.value}
+        options={TONE_PRESETS}
+        text={(v) => t(`settings.tonePreset.${v}`)}
+        onPick={(v: TonePreset) => setSetting('tonePreset', v)}
+      />
       <Select
         id="gameSpeed"
         label={t('settings.gameSpeed')}
@@ -275,6 +305,37 @@ function TabGraphics() {
         text={(v) => t(`settings.violence.${v}`)}
         onPick={(v: Violence) => setSetting('violence', v)}
       />
+      <Select
+        id="lighting"
+        label={t('settings.lighting')}
+        tip={t('settings.lighting.tip')}
+        value={settings.lighting.value}
+        options={LIGHTING_LEVELS}
+        text={(v) => t(`settings.lighting.${v}`)}
+        onPick={(v) => setSetting('lighting', v)}
+        cost="lighting"
+      />
+      <Select
+        id="weatherFx"
+        label={t('settings.weatherFx')}
+        tip={t('settings.weatherFx.tip')}
+        value={settings.weatherFx.value}
+        options={WEATHER_FX_LEVELS}
+        text={(v) => t(`settings.weatherFx.${v}`)}
+        onPick={(v) => setSetting('weatherFx', v)}
+        cost="weatherFx"
+      />
+      <Select
+        id="fireSmoke"
+        label={t('settings.fireSmoke')}
+        tip={t('settings.fireSmoke.tip')}
+        value={settings.fireSmoke.value}
+        options={FIRE_SMOKE_LEVELS}
+        text={(v) => t(`settings.fireSmoke.${v}`)}
+        onPick={(v) => setSetting('fireSmoke', v)}
+        cost="fireSmoke"
+      />
+      <Check id="vignette" label={t('settings.vignette')} tip={t('settings.vignette.tip')} />
       <Check id="screenShake" label={t('settings.screenShake')} tip={t('settings.screenShake.tip')} />
       <Check id="noFlashes" label={t('settings.noFlashes')} tip={t('settings.noFlashes.tip')} />
     </>
@@ -285,8 +346,10 @@ function TabAudio() {
   return (
     <>
       <Slider id="volMaster" label={t('settings.vol.master')} tip={t('settings.vol.tip')} />
+      <Slider id="volMusic" label={t('settings.vol.music')} tip={t('settings.vol.music.tip')} />
       <Slider id="volEffects" label={t('settings.vol.effects')} tip={t('settings.vol.tip')} />
       <Slider id="volAmbient" label={t('settings.vol.ambient')} tip={t('settings.vol.tip')} />
+      <Slider id="volRadio" label={t('settings.vol.radio')} tip={t('settings.vol.radio.tip')} />
       <Slider id="volUi" label={t('settings.vol.ui')} tip={t('settings.vol.tip')} />
       <Slider id="volHorde" label={t('settings.vol.horde')} tip={t('settings.vol.horde.tip')} />
       <Check id="monoAudio" label={t('settings.monoAudio')} tip={t('settings.monoAudio.tip')} />

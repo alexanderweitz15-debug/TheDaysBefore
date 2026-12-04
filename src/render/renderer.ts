@@ -9,17 +9,29 @@ import { AgentsLayer } from './layers/agents';
 import { PreviewLayer } from './layers/build-preview';
 import { CorpseLayer } from './layers/corpses';
 import { EconomyLayer } from './layers/economy-marks';
+import { FireLayer } from './layers/fire';
 import { FxLayer } from './layers/fx';
+import { LightingLayer } from './layers/lighting';
 import { ManholeLayer } from './layers/manholes';
 import { MapLayer } from './layers/map-layer';
+import { MoodLayer } from './layers/mood';
 import { OverlayLayer } from './layers/overlay';
 import { ProjectilesLayer } from './layers/projectiles';
 import { RegimentsLayer } from './layers/regiments';
 import { StructuresLayer } from './layers/structures';
+import { ThermalLayer } from './layers/thermal';
 import { UnitsLayer } from './layers/units';
+import { WeatherLayer } from './layers/weather';
 import { ZonesLayer } from './layers/zones';
 import { palette } from './palette';
-import { activeTool, mapBake, overlayMode, repurposeTarget, selectedStructure } from './view-state';
+import {
+  activeTool,
+  mapBake,
+  overlayMode,
+  repurposeTarget,
+  selectedStructure,
+  thermalView,
+} from './view-state';
 
 export const createRenderer: CreateRenderer = async (host, sim) => {
   const app = new Application();
@@ -46,25 +58,35 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
   const preview = new PreviewLayer();
   const economy = new EconomyLayer();
   const manholes = new ManholeLayer();
+  const fire = new FireLayer();
+  const thermal = new ThermalLayer();
+  const lighting = new LightingLayer(app.renderer);
+  const weather = new WeatherLayer();
+  const mood = new MoodLayer();
   world.addChild(
     mapLayer.view,
     corpses.view,
     fx.ground,
     zones.view,
     structures.view,
+    fire.ground,
+    thermal.overlay,
     ...agents.civilianViews.map((c) => c.view),
     ...agents.zombieSets.map((z) => z.view),
     agents.density.view,
     units.view,
     projectiles.view,
     fx.view,
+    fire.view,
     regimentsLayer.view,
     economy.view,
     manholes.view,
     preview.view,
     overlay.view,
   );
-  app.stage.addChild(world);
+  weather.attachHeat(world);
+  // Screen-space atmosphere above the world: weather tint, night, glow, particles, vignette.
+  app.stage.addChild(world, weather.ground, lighting.view, lighting.glow, weather.sky, mood.view);
 
   const camera = new Camera(host, app.canvas, world);
   // Render scale and frame limit only change the picture, never the simulation (GDD 13).
@@ -98,6 +120,7 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
     economy.setMap(m);
     regimentsLayer.setMap(m);
     manholes.setMap(m);
+    fire.setMap(m);
     mapBake.map = m;
     mapBake.progress = 0;
   });
@@ -128,6 +151,16 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
     preview.update(sim, camera.zoom, now);
     regimentsLayer.update(sim.mission?.regiments ?? [], camera.zoom);
     overlay.update(overlayMode.peek(), sim.debugField, camera.zoom);
+    // Atmosphere (M7): reads MissionView.environment; free mode has none, so it stays day and clear.
+    const env = sim.mission?.environment ?? null;
+    const hot = thermalView.peek();
+    const wide = sim.curr;
+    agents.setThermal(hot);
+    thermal.update(hot, wide?.widthM ?? 0, wide?.heightM ?? 0, units.view);
+    fire.update(env, camera.zoom, now, hot);
+    weather.update(env, now);
+    lighting.update(env, camera.zoom, now, hot);
+    mood.update(sim.mission?.morale ?? null, now);
   });
 
   return {
@@ -140,6 +173,9 @@ export const createRenderer: CreateRenderer = async (host, sim) => {
       unsubZones();
       unsubStructures();
       fx.destroy();
+      lighting.destroy();
+      weather.destroy();
+      fire.destroy();
       camera.destroy();
       app.destroy(true, { children: true });
     },

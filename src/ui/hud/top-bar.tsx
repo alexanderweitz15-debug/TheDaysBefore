@@ -3,6 +3,7 @@ import type { CommandSink, SimView } from '../../core/types/app';
 import { HUD_SPEEDS } from '../../data/hud';
 import { numberLocale, t } from '../i18n';
 import { menuVisible } from '../ui-state';
+import { EnvironmentIndicator } from './environment';
 import { MoraleIndicator, PhaseIndicator } from './phase-indicator';
 import { ResourceBar } from './resource-bar';
 import { usePoll } from './use-poll';
@@ -28,6 +29,7 @@ export function TopBar({ sim, commands }: { sim: SimView; commands: CommandSink 
       <div class="sz-topbar__center">
         {m && <PhaseIndicator mission={m} commands={commands} sim={sim} />}
         {m && <MoraleIndicator morale={m.morale} />}
+        {m?.environment && <EnvironmentIndicator env={m.environment} />}
       </div>
       <div class="sz-topbar__right">
         <fieldset class="sz-topbar__speed" title={t('hud.speed.tip')}>

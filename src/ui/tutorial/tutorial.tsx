@@ -9,7 +9,14 @@ import { cameraView, jumpCamera } from '../../render/view-state';
 import { onCommand } from '../command-tap';
 import { usePoll } from '../hud/use-poll';
 import { t } from '../i18n';
-import { activeLessonId, activeScenario, commandTab, loadingState, sidePanel } from '../ui-state';
+import {
+  activeLessonId,
+  activeScenario,
+  commandTab,
+  loadingState,
+  menuVisible,
+  sidePanel,
+} from '../ui-state';
 import { markLessonDone } from './progress';
 
 const LOCAL_PLAYER = 0;
@@ -50,6 +57,8 @@ function check(cond: Condition, sim: SimView): boolean {
       return commandTab.value === cond.tab;
     case 'speed': {
       const s = sim.stats.speed;
+      // Esc pauses through the menu; that must not count as pausing the game.
+      if (cond.exactly === 0) return s === 0 && !menuVisible.peek();
       return cond.exactly !== undefined ? s === cond.exactly : s >= (cond.atLeast ?? 0);
     }
     case 'sheltered':
@@ -58,6 +67,8 @@ function check(cond: Condition, sim: SimView): boolean {
       const p = sim.mission?.phase;
       return p !== undefined && PHASE_ORDER.indexOf(p) >= PHASE_ORDER.indexOf(cond.phase);
     }
+    case 'victory':
+      return sim.mission?.outcome?.result === 'victory';
     case 'regimentLevel':
       return (sim.mission?.regiments ?? []).some((r) => r.level >= cond.min);
     case 'conscriptsRaised':
@@ -205,12 +216,21 @@ function ZombieMarker({ sim }: { sim: SimView }) {
   );
 }
 
+/** Current safe zone capacity against the rescue goal of the lesson. */
+function capacityHint(lesson: Lesson, sim: SimView): string {
+  const goal = lesson.steps.reduce((g, s) => (s.done.kind === 'sheltered' ? s.done.min : g), 0);
+  const cap = sim.zones.filter((z) => z.kind === 'safeZone').reduce((n, z) => n + z.capacity, 0);
+  return t('tutorial.l1.safeZone.cap', { cap: Math.round(cap), goal });
+}
+
 export function TutorialOverlay({ sim }: { sim: SimView }) {
   // Re-render a few times per second so the marker follows the element or the camera.
   usePoll(100);
   const lesson = LESSONS.find((l) => l.id === activeLessonId.value);
   const i = stepIndex.value;
   if (!lesson || skipped.value || i === null) return null;
+  // A lost lesson shows the retry dialog only, no hint.
+  if (sim.mission?.outcome && sim.mission.outcome.result !== 'victory') return null;
   const step = lesson.steps[i];
   const rect = step ? markerRect(step.marker, sim) : null;
   return (
@@ -238,6 +258,7 @@ export function TutorialOverlay({ sim }: { sim: SimView }) {
           </span>
         </div>
         <p>{step ? t(step.text) : t('tutorial.finished')}</p>
+        {step?.id === 'safeZone' && <p class="sz-mono">{capacityHint(lesson, sim)}</p>}
         <button
           type="button"
           class="sz-btn sz-btn--compact"

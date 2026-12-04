@@ -13,6 +13,8 @@ export type Condition =
   | { kind: 'sheltered'; min: number }
   /** Phase reached or passed. */
   | { kind: 'phase'; phase: 'farm' | 'outbreak' | 'defense' | 'ended' }
+  /** Mission won (a lost lesson never completes this). */
+  | { kind: 'victory' }
   | { kind: 'panel'; panel: 'economy' | 'population' | 'decrees' }
   /** At least one regiment has reached this level. */
   | { kind: 'regimentLevel'; min: number }

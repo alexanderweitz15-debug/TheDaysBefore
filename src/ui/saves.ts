@@ -12,6 +12,8 @@ import {
 } from '../core/save/save-store';
 import { SAVE_FORMAT_VERSION, type SaveGame, type SaveMeta } from '../core/types/save';
 import { MAX_SAVE_LABEL, SAVE_SLOT_PREFIX } from '../data/game';
+import { makeSkirmish, SCENARIOS } from '../data/scenarios';
+import { LESSONS } from '../data/tutorial';
 import { clock, tryT } from './i18n';
 import { getSession, loadGame } from './session';
 import { activeScenario, saveNotice } from './ui-state';
@@ -31,6 +33,13 @@ export async function refreshSaves(): Promise<void> {
   } catch {
     saveList.value = [];
   }
+}
+
+/** Display name of a saved scenario id (ids and text keys differ, e.g. tutorial-1 vs tutorial1). */
+export function scenarioName(id: string | null): string {
+  if (!id) return '';
+  const def = [...SCENARIOS, ...LESSONS.map((l) => l.scenario), makeSkirmish(0)].find((s) => s.id === id);
+  return def ? tryT(`scenario.${def.textKey}.name`) : id;
 }
 
 export const latestSave = (): SaveEntry | null => saveList.value[0] ?? null;

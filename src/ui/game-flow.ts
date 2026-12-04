@@ -2,10 +2,10 @@
 import type { GameSpeed } from '../core/commands';
 import type { CommandSink, SimView } from '../core/types/app';
 import type { MissionPhase } from '../core/types/mission';
-import { AUTOSAVE_POLL_MS } from '../data/game';
+import { AUTOPAUSE_COOLDOWN_MS, AUTOSAVE_POLL_MS } from '../data/game';
 import { autosave, refreshSaves } from './saves';
 import { settings } from './settings/store';
-import { activeScenario, loadingState, menuVisible } from './ui-state';
+import { activeScenario, autoPauseReason, loadingState, menuVisible, resumeSpeed } from './ui-state';
 
 const LOCAL_PLAYER = 0;
 
@@ -17,6 +17,7 @@ export function installGameFlow(sim: SimView, commands: CommandSink): () => void
   let wasLoading = false;
   let phase: MissionPhase | null = null;
   let sinceAutosaveMs = 0;
+  let lastAutopauseAt = -Infinity;
   let last = performance.now();
 
   const tick = (): void => {
@@ -26,6 +27,11 @@ export function installGameFlow(sim: SimView, commands: CommandSink): () => void
     const loading = loadingState.peek() !== null;
     const inMission = activeScenario.peek() !== null && !loading;
     const speed = sim.stats.speed as GameSpeed;
+
+    if (speed > 0) {
+      resumeSpeed.value = speed;
+      autoPauseReason.value = null;
+    }
 
     // Mission just started: apply the default speed (GDD 13).
     if (wasLoading && !loading && activeScenario.peek()) {
@@ -57,9 +63,14 @@ export function installGameFlow(sim: SimView, commands: CommandSink): () => void
       if (
         settings.autopause.peek() &&
         (m.phase === 'outbreak' || m.phase === 'defense') &&
-        pausedByMenu === null
-      )
+        pausedByMenu === null &&
+        // Outbreak and defense follow in quick succession: one autopause is enough.
+        now - lastAutopauseAt > AUTOPAUSE_COOLDOWN_MS
+      ) {
         setSpeed(0);
+        lastAutopauseAt = now;
+        autoPauseReason.value = m.phase;
+      }
       void autosave();
       sinceAutosaveMs = 0;
     }

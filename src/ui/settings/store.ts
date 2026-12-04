@@ -2,6 +2,7 @@
 import { type Signal, signal } from '@preact/signals';
 import { z } from 'zod';
 import { loadVersioned, saveVersioned, type VersionedSpec } from '../../core/save/versioned-storage';
+import { MIX_DEFAULTS } from '../../data/audio';
 import {
   AUDIO,
   AUTOSAVE_OPTIONS,
@@ -12,7 +13,9 @@ import {
   GRAPHICS_PRESETS,
   RENDER_SCALE,
 } from '../../data/game';
+import { TONE_PRESETS } from '../../data/radio/messages';
 import { CORPSE_LIMIT } from '../../data/render';
+import { FIRE_SMOKE_LEVELS, LIGHTING_LEVELS, WEATHER_FX_LEVELS } from '../../data/render-atmosphere';
 
 export const LANGUAGES = ['de', 'en'] as const;
 export type Language = (typeof LANGUAGES)[number];
@@ -61,6 +64,16 @@ const schema = z.object({
   screenShake: z.boolean(),
   /** No bright flashes at explosions or muzzles (photosensitivity, GDD 13). */
   noFlashes: z.boolean(),
+  /** Night darkening and light sources (GDD 5, 13): off, simple, full. */
+  lighting: z.enum(LIGHTING_LEVELS),
+  /** Rain, fog, snow, storm, heat, lightning: off, reduced, full. */
+  weatherFx: z.enum(WEATHER_FX_LEVELS),
+  /** Flames and smoke from the sim fields: off, simple, full. */
+  fireSmoke: z.enum(FIRE_SMOKE_LEVELS),
+  /** Dark edge at low morale (GDD 5). */
+  vignette: z.boolean(),
+  /** Tone preset for radio texts and look (GDD 5). */
+  tonePreset: z.enum(TONE_PRESETS),
   /** Speed applied when a mission starts (GDD 13). */
   gameSpeed: z.number().refine((v) => DEFAULT_SPEEDS.includes(v as never)),
   /** Pause automatically when the outbreak starts or the defense phase begins. */
@@ -78,6 +91,8 @@ const schema = z.object({
   volAmbient: z.number().int().min(0).max(100),
   volUi: z.number().int().min(0).max(100),
   volHorde: z.number().int().min(0).max(100),
+  volMusic: z.number().int().min(0).max(100),
+  volRadio: z.number().int().min(0).max(100),
   monoAudio: z.boolean(),
   muteInBackground: z.boolean(),
   /** Key bindings: action -> KeyboardEvent.code; missing actions use the defaults. */
@@ -104,6 +119,11 @@ export const SETTING_DEFAULTS: Settings = {
   particles: 'medium',
   screenShake: true,
   noFlashes: false,
+  lighting: 'simple',
+  weatherFx: 'reduced',
+  fireSmoke: 'simple',
+  vignette: true,
+  tonePreset: 'dry',
   gameSpeed: 1,
   autopause: true,
   autosaveMin: 5,
@@ -116,6 +136,8 @@ export const SETTING_DEFAULTS: Settings = {
   volAmbient: AUDIO.defaults.ambient,
   volUi: AUDIO.defaults.ui,
   volHorde: AUDIO.defaults.horde,
+  volMusic: MIX_DEFAULTS.music,
+  volRadio: MIX_DEFAULTS.radio,
   monoAudio: false,
   muteInBackground: true,
   keys: {},
@@ -141,7 +163,16 @@ function current(): Settings {
   return Object.fromEntries(KEYS.map((k) => [k, settings[k].peek()])) as Settings;
 }
 
-const PRESET_KEYS = ['particles', 'buildings3d', 'spriteLimit', 'corpseLimit', 'renderScale'] as const;
+const PRESET_KEYS = [
+  'particles',
+  'buildings3d',
+  'spriteLimit',
+  'corpseLimit',
+  'renderScale',
+  'lighting',
+  'weatherFx',
+  'fireSmoke',
+] as const;
 
 function put<K extends keyof Settings>(key: K, value: Settings[K]): void {
   settings[key].value = value;

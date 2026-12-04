@@ -2,6 +2,8 @@
 import { CODEX_DE } from './codex-de';
 import { M5C_DE } from './m5c-de';
 import { M6_DE } from './m6-de';
+import { M7_DE } from './m7-de';
+import { RADIO_DE } from './radio-de';
 
 export const de = {
   'app.title': 'SPERRZONE',
@@ -188,6 +190,8 @@ export const de = {
     'Die Linie liegt auf Gebäuden oder Wasser. Ziehe sie quer über eine freie Straße.',
   'tool.build.linePartial': 'Teile der Linie liegen auf Gebäuden oder Wasser und bleiben frei.',
   'tool.build.lineShort': 'Die Linie ist zu kurz. Ziehe länger.',
+  'hud.autopause.outbreak': 'Autopause: Ausbruch',
+  'hud.autopause.defense': 'Autopause: Verteidigung',
   'hud.paused': 'Pausiert – Leertaste zum Fortsetzen',
   'tool.build.budget': 'Budget reicht nicht',
   'tool.attackArea': 'Flächenfeuer: Ziel anklicken, Esc bricht ab.',
@@ -478,6 +482,10 @@ export const de = {
   'settings.vol.ambient': 'Ambient',
   'settings.vol.ui': 'Oberfläche',
   'settings.vol.horde': 'Horden-Klangteppich',
+  'settings.vol.music': 'Musik',
+  'settings.vol.music.tip': 'Adaptive Musik: Ruhe, Anspannung, Kampf, Rückzug.',
+  'settings.vol.radio': 'Funk',
+  'settings.vol.radio.tip': 'Rauschen und Piepton bei neuen Funkmeldungen.',
   'settings.vol.tip': 'Lautstärke dieses Kanals.',
   'settings.vol.horde.tip': 'Intensität des Klangteppichs, der mit der Zahl sichtbarer Zombies anschwillt.',
   'settings.monoAudio': 'Mono-Modus',
@@ -579,16 +587,17 @@ export const de = {
   'tutorial.l1.gate':
     'Wähle Tor setzen und klicke auf die Mauer, am besten auf der Seite ohne Zombies (markiert). Nur dort kommen Zivilisten durch.',
   'tutorial.l1.safeZone':
-    'Wähle im Reiter Zivil die Schutzzone und ziehe sie hinter der Mauer auf, weg von der markierten Zombie-Seite. Sie fasst 0,5 Menschen je m²: für 200 Gerettete brauchst du mindestens 400 m², etwa 20 mal 20 m.',
+    'Wähle im Reiter Zivil die Schutzzone und ziehe sie hinter der Mauer auf, weg von der markierten Zombie-Seite. Die Kapazität kommt aus der Gebäudefläche in der Zone, nicht aus der Zonengröße: Fasse möglichst viele Gebäude ein.',
+  'tutorial.l1.safeZone.cap': 'Kapazität Schutzzonen jetzt: {cap}, nötig: {goal}.',
   'tutorial.l1.pause':
-    'Pausiere mit der Leertaste oder dem Pause-Knopf. Befehle geben geht auch in der Pause.',
+    'Pausiere mit der Leertaste oder dem Pause-Knopf, Esc öffnet nur das Menü. Befehle geben geht auch in der Pause, ihre Wirkung siehst du nach dem Fortsetzen.',
   'tutorial.l1.speed': 'Stelle das Tempo auf 2x. Zeit ist knapp, Geduld auch.',
   'tutorial.l1.outbreak': 'Der Ausbruch beginnt. Halte die Linie.',
   'tutorial.l1.rescue': 'Bringe 200 Zivilisten in die Schutzzone. Verfolge den Fortschritt unter Ziele.',
   'tutorial.l2.title': 'Lektion 2: Ruhe vor dem Sturm',
   'tutorial.l2.goal': 'Wirtschaft aufbauen, dann einen kleinen Ausbruch abwehren.',
   'tutorial.l2.resources':
-    'Öffne das Wirtschaftsfenster: Geld, Material, Personal, mehr zählt nicht. Munition und Nachschub laufen von selbst.',
+    'Öffne das Wirtschaftsfenster: Geld, Material, Personal. Das HQ liefert eine Grundversorgung mit Munition und mehr; Versorgungsgebäude erhöhen sie, die Leiste zeigt den Stand.',
   'tutorial.l2.repurpose':
     'Klicke im Wirtschaftsfenster ein Stadtgebäude auf der Karte an und widme es um. Ein Lager gibt es nur bei Gebäuden im Hafenviertel.',
   'tutorial.l2.population':
@@ -643,6 +652,8 @@ export const de = {
   ...CODEX_DE,
   ...M5C_DE,
   ...M6_DE,
+  ...M7_DE,
+  ...RADIO_DE,
 } as const;
 
 export type MessageKey = keyof typeof de;

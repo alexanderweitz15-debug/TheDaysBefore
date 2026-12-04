@@ -10,7 +10,8 @@ export const M5C_EN: Record<keyof typeof M5C_DE, string> = {
   'res.personnel.tip':
     'Comes from conscription: the share of the population you assign as conscripts in the population window (P). Every regiment and upgrade ties up personnel.',
   'supply.ammo': 'Ammunition',
-  'supply.ammo.tip': 'Delivered automatically. When short, regiments fire less.',
+  'supply.ammo.tip':
+    'The HQ provides a basic supply, supply buildings raise it. When short, regiments fire less.',
   'supply.fuel': 'Fuel',
   'supply.fuel.tip': 'Delivered automatically. When short, vehicles and generators fail.',
   'supply.food': 'Food',

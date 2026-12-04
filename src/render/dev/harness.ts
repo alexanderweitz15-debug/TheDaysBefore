@@ -2,6 +2,7 @@
 import type { Command } from '../../core/commands';
 import type { SimView } from '../../core/types/app';
 import type { StructureView, UnitView } from '../../core/types/combat';
+import type { EnvironmentView, RadioMessage, WeatherKind } from '../../core/types/environment';
 import type { CityMapData } from '../../core/types/map';
 import type { MissionView, ScenarioDef } from '../../core/types/mission';
 import { writeSnapshotHeader } from '../../core/types/snapshot';
@@ -10,9 +11,43 @@ import { ZOMBIE_TYPES } from '../../core/types/zones';
 import { mountUi } from '../../ui/app';
 import { activeScenario, commandTab, menuVisible } from '../../ui/ui-state';
 import { createRenderer } from '../renderer';
-import { activeTool, buildArm, jumpCamera, regimentDraft, selectedStructure, toolDraft } from '../view-state';
+import {
+  activeTool,
+  buildArm,
+  jumpCamera,
+  regimentDraft,
+  selectedStructure,
+  setAtmosphereField,
+  setBuildingStates,
+  thermalView,
+  toolDraft,
+} from '../view-state';
 import { fixtureMap } from './fixture-map';
 
+/** ?daylight=0..1 &weather=rain &intensity=0.8 &wind=6 &dir=0.5 &morale=30: environment for the atmosphere layers. */
+function fakeEnvironment(): EnvironmentView {
+  const q = new URLSearchParams(location.search);
+  const weather = (q.get('weather') ?? 'clear') as WeatherKind;
+  const daylight = Number(q.get('daylight') ?? 1);
+  return {
+    dayPhase: daylight < 0.5 ? 0.02 : 0.5,
+    daylight,
+    weather,
+    intensity: Number(q.get('intensity') ?? 0.8),
+    wind: { dirRad: Number(q.get('dir') ?? 0.4), speedMps: Number(q.get('wind') ?? 5) },
+    forecast: [
+      { atDayPhase: 0.6, weather: 'rain', confidence: 0.9 },
+      { atDayPhase: 0.7, weather: 'fog', confidence: 0.6 },
+    ],
+    gridPowered: q.get('grid') !== '0',
+  };
+}
+const fakeRadio = (): RadioMessage[] => [
+  { tick: 200, key: 'outbreak', priority: 'critical', sector: 4, x: 900, y: 500, params: {} },
+  { tick: 640, key: 'wallBreached', priority: 'warning', sector: 4, x: 950, y: 560, params: {} },
+  { tick: 1100, key: 'ammoLow', priority: 'info', sector: 2, x: 700, y: 600, params: {} },
+  { tick: 1500, key: 'sectorLost', priority: 'critical', sector: 3, x: 800, y: 700, params: {} },
+];
 const res = (amount: number) => ({ amount, capacity: 9999, perMin: 0 });
 /** ?mission=1: a mission view with research, expeditions, mutation and codex data for the M6 windows. */
 function fakeMission(): MissionView {
@@ -30,7 +65,7 @@ function fakeMission(): MissionView {
     regiments: [],
     buildings: [],
     population: { total: 1000, workers: 300, conscripts: 100, helpers: 100, free: 500 },
-    morale: 70,
+    morale: Number(new URLSearchParams(location.search).get('morale') ?? 70),
     moraleFactors: [],
     activeDecrees: [],
     warnings: [],
@@ -127,6 +162,8 @@ function fakeMission(): MissionView {
     ],
     sewer: { sealed: [1], sealing: [2], infested: [] },
     codex: { unlocked: ['sporeCarrier', 'fungal'] },
+    environment: fakeEnvironment(),
+    radio: fakeRadio(),
   };
 }
 
@@ -299,7 +336,7 @@ const sim: SimView = {
   },
   debugField: null,
   requestDebugField: () => undefined,
-  mission: q.has('mission') || q.has('regs') ? fakeMission() : null,
+  mission: q.has('mission') || q.has('regs') || q.has('weather') || q.has('daylight') ? fakeMission() : null,
   debrief: null,
   onDebrief: () => () => undefined,
 };
@@ -403,4 +440,49 @@ if (q.get('fx') === '1') {
     if (tick % 40 !== 0 && tick % 20 !== 0) s.fx.set([1, 975, 502, 0], 7 * 4);
     for (const cb of listeners) cb(s);
   }, 50);
+}
+
+// Atmosphere fixtures: ?fire=1 burns a block of cells with smoke, ?lights=1 adds street lamps, ?thermal=1 starts in the thermal view,
+// ?states=1 sets building states.
+{
+  const cs = map.cellSizeM;
+  const n = map.widthCells;
+  const grid = (): { widthCells: number; heightCells: number; cellSizeM: number; data: Uint8Array } => ({
+    widthCells: n,
+    heightCells: n,
+    cellSizeM: cs,
+    data: new Uint8Array(n * n),
+  });
+  if (q.has('fire')) {
+    const fire = grid();
+    const smoke = grid();
+    const cx = Math.floor(900 / cs);
+    const cy = Math.floor(520 / cs);
+    for (let y = -6; y <= 6; y++)
+      for (let x = -6; x <= 6; x++) {
+        const d = Math.hypot(x, y);
+        if (d < 4 && (x * 7 + y * 3) % 4 !== 0) fire.data[(cy + y) * n + cx + x] = Math.round(255 - d * 40);
+        smoke.data[(cy + y - 4) * n + cx + x + 3] = Math.max(0, Math.round(220 - d * 22));
+      }
+    setAtmosphereField('fire', fire);
+    setAtmosphereField('smoke', smoke);
+  }
+  if (q.has('lights')) {
+    const light = grid();
+    for (let y = 0; y < n; y += 6) for (let x = 0; x < n; x += 6) light.data[y * n + x] = 200;
+    setAtmosphereField('light', light);
+  }
+  if (q.has('states')) {
+    const st = new Map<number, 'damaged' | 'burning' | 'ruin'>();
+    const near = Array.from({ length: map.buildings.count }, (_, b) => b)
+      .map((b) => ({
+        b,
+        d: Math.hypot((map.buildings.x[b] as number) * cs - 920, (map.buildings.y[b] as number) * cs - 480),
+      }))
+      .sort((a, c) => a.d - c.d)
+      .slice(0, 8);
+    for (const [i, { b }] of near.entries()) st.set(b, i % 2 === 0 ? 'damaged' : 'ruin');
+    setBuildingStates(st);
+  }
+  if (q.has('thermal')) thermalView.value = true;
 }

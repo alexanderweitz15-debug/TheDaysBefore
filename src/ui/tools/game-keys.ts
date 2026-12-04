@@ -5,7 +5,7 @@ import type { CommandSink, SimView } from '../../core/types/app';
 import { CONFIRM_MS } from '../../data/hud';
 import { jumpCamera, selectedStructure } from '../../render/view-state';
 import { keyOf } from '../settings/store';
-import { commandTab, demolishConfirm, menuVisible, settingsOpen } from '../ui-state';
+import { commandTab, demolishConfirm, menuVisible, resumeSpeed, settingsOpen } from '../ui-state';
 
 const LOCAL_PLAYER = 0;
 let confirmTimer = 0;
@@ -38,7 +38,6 @@ const isSpeedDown = (e: KeyboardEvent): boolean =>
 const isSpeedKey = (e: KeyboardEvent): boolean => isSpeedUp(e) || isSpeedDown(e);
 
 export function installGameKeys(sim: SimView, commands: CommandSink): () => void {
-  let lastSpeed: GameSpeed = 1;
   const send = (type: 'SetGameSpeed', payload: object): void =>
     commands.submit({ playerId: LOCAL_PLAYER, type, payload } as Parameters<CommandSink['submit']>[0]);
 
@@ -48,9 +47,9 @@ export function installGameKeys(sim: SimView, commands: CommandSink): () => void
     if (e.code === keyOf('pause')) {
       e.preventDefault();
       if (e.repeat) return;
-      if (speed === 0) send('SetGameSpeed', { speed: lastSpeed });
+      if (speed === 0) send('SetGameSpeed', { speed: resumeSpeed.value });
       else {
-        lastSpeed = speed;
+        resumeSpeed.value = speed;
         send('SetGameSpeed', { speed: 0 });
       }
     } else if (!e.repeat && isSpeedKey(e)) {

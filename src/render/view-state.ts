@@ -86,3 +86,55 @@ export const mapBake: { map: object | null; progress: number } = { map: null, pr
 
 /** Manhole under the pointer while the seal tool is armed (map.sewer index), -1 if none; plus seals ordered this mission. */
 export const manholeState = { hover: -1, requested: new Set<number>(), version: 0 };
+
+/** Thermal view (key T, GDD 5). Always available for now; the research lock comes later. */
+export const thermalView = signal(false);
+
+/** Atmosphere grids (0..255 per cell) for fire, smoke and light. Written by whoever receives the sim fields; read by the renderer. */
+export interface AtmosphereGrid {
+  widthCells: number;
+  heightCells: number;
+  cellSizeM: number;
+  data: Uint8Array;
+}
+export const atmosphereFields: {
+  fire: AtmosphereGrid | null;
+  smoke: AtmosphereGrid | null;
+  light: AtmosphereGrid | null;
+  /** Bumped by setAtmosphereField so layers know to refresh. */
+  version: number;
+} = { fire: null, smoke: null, light: null, version: 0 };
+export function setAtmosphereField(kind: 'fire' | 'smoke' | 'light', grid: AtmosphereGrid | null): void {
+  atmosphereFields[kind] = grid;
+  atmosphereFields.version++;
+}
+
+/** City building state for the map overlay (GDD 5: intact, damaged, burning, ruin). Missing index = intact. Filled when the sim delivers states. */
+export type BuildingState = 'damaged' | 'burning' | 'ruin';
+export const buildingStates = { map: new Map<number, BuildingState>(), version: 0 };
+export function setBuildingStates(states: ReadonlyMap<number, BuildingState>): void {
+  buildingStates.map = new Map(states);
+  buildingStates.version++;
+}
+
+/** Short-lived light sources from combat events (muzzle flash, explosion). Ring buffer written by the FX layer, read by the lighting layer. */
+export const LIGHT_FLASH_CAPACITY = 48;
+export const lightFlashes = {
+  x: new Float32Array(LIGHT_FLASH_CAPACITY),
+  y: new Float32Array(LIGHT_FLASH_CAPACITY),
+  /** Radius in meters. */
+  r: new Float32Array(LIGHT_FLASH_CAPACITY),
+  /** performance.now() of birth and duration in ms; born < 0 means unused. */
+  born: new Float64Array(LIGHT_FLASH_CAPACITY).fill(-1),
+  dur: new Float32Array(LIGHT_FLASH_CAPACITY),
+  next: 0,
+};
+export function pushLightFlash(x: number, y: number, radiusM: number, nowMs: number, durMs: number): void {
+  const i = lightFlashes.next;
+  lightFlashes.next = (i + 1) % LIGHT_FLASH_CAPACITY;
+  lightFlashes.x[i] = x;
+  lightFlashes.y[i] = y;
+  lightFlashes.r[i] = radiusM;
+  lightFlashes.born[i] = nowMs;
+  lightFlashes.dur[i] = durMs;
+}

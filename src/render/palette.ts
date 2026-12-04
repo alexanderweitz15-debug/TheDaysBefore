@@ -145,6 +145,34 @@ export const palette = {
     sealed: sem(0x6b7785, 'filled'),
     pick: sem(0xffb347, 'double-line'),
   },
+  /** Atmosphere (M7): night, lights, weather, thermal view. Meaning stays in shape and text, not hue alone. */
+  atmo: {
+    night: 0x050a1a,
+    /** Warm glow of fires, muzzle flashes and street lamps (additive). */
+    glowWarm: 0xff9a4a,
+    glowStreet: 0xffd9a0,
+    rain: 0x9fc4e8,
+    rainWet: 0x2a4a6a,
+    fog: 0xb9c3cc,
+    snow: 0xf2f6fa,
+    snowLayer: 0xdfe8f0,
+    stormDust: 0xb8a98a,
+    heat: 0xffb060,
+    lightning: 0xdfe9ff,
+    vignette: 0x000000,
+    smoke: 0x59616b,
+    flame: 0xff7a2e,
+    flameCore: 0xffd27a,
+    ember: 0xffb347,
+    /** Building states: damaged cracks, ruin rubble. */
+    crack: 0x0a0d10,
+    ruin: 0x4a443d,
+    /** Thermal view: map tint, warm-body ramp. */
+    thermalMap: 0x07123a,
+    thermalCold: 0x16307a,
+    thermalWarm: 0xffe9a8,
+    thermalHot: 0xffffff,
+  },
   overlay: {
     flow: 0x6fa3d9,
     density: 0xffb347,

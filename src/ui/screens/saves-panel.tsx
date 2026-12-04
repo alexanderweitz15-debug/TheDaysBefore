@@ -14,6 +14,7 @@ import {
   type SaveEntry,
   saveList,
   saveManual,
+  scenarioName,
 } from '../saves';
 import { activeScenario, saveNotice, savesMode } from '../ui-state';
 
@@ -48,7 +49,7 @@ function Row({ e, mode }: { e: SaveEntry; mode: 'save' | 'load' }) {
         )}{' '}
         {auto && <span class="sz-badge">{t('saves.auto')}</span>}
         <div class="sz-dim sz-save__meta">
-          {e.meta.scenarioId ? tryT(`scenario.${e.meta.scenarioId}.name`) : t('saves.free')} ·{' '}
+          {e.meta.scenarioId ? scenarioName(e.meta.scenarioId) : t('saves.free')} ·{' '}
           {clock(e.meta.tick / TICK_RATE)} · {when}
         </div>
       </div>

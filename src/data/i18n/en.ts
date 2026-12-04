@@ -3,6 +3,8 @@ import { CODEX_EN } from './codex-en';
 import type { MessageKey } from './de';
 import { M5C_EN } from './m5c-en';
 import { M6_EN } from './m6-en';
+import { M7_EN } from './m7-en';
+import { RADIO_EN } from './radio-en';
 
 export const en: Record<MessageKey, string> = {
   'app.title': 'SPERRZONE',
@@ -186,6 +188,8 @@ export const en: Record<MessageKey, string> = {
   'tool.build.lineBlocked': 'The line runs over buildings or water. Drag it across an open street.',
   'tool.build.linePartial': 'Parts of the line run over buildings or water and stay open.',
   'tool.build.lineShort': 'The line is too short. Drag further.',
+  'hud.autopause.outbreak': 'Autopause: outbreak',
+  'hud.autopause.defense': 'Autopause: defense',
   'hud.paused': 'Paused – press Space to resume',
   'tool.build.budget': 'Not enough budget',
   'tool.attackArea': 'Area fire: click a target, Esc cancels.',
@@ -474,6 +478,10 @@ export const en: Record<MessageKey, string> = {
   'settings.vol.ambient': 'Ambient',
   'settings.vol.ui': 'Interface',
   'settings.vol.horde': 'Horde carpet',
+  'settings.vol.music': 'Music',
+  'settings.vol.music.tip': 'Adaptive music: calm, tension, combat, retreat.',
+  'settings.vol.radio': 'Radio',
+  'settings.vol.radio.tip': 'Static and beep for new radio messages.',
   'settings.vol.tip': 'Volume of this channel.',
   'settings.vol.horde.tip': 'Intensity of the sound carpet that swells with the number of visible zombies.',
   'settings.monoAudio': 'Mono mode',
@@ -575,15 +583,17 @@ export const en: Record<MessageKey, string> = {
   'tutorial.l1.gate':
     'Pick Place Gate and click the wall, best on the side without zombies (marked). Civilians pass only there.',
   'tutorial.l1.safeZone':
-    'In the Civil tab pick the safe zone and drag it behind the wall, away from the marked zombie side. It holds 0.5 people per m2: for 200 rescued you need at least 400 m2, about 20 by 20 m.',
-  'tutorial.l1.pause': 'Pause with the space bar or the pause button. You can give orders while paused.',
+    'In the Civil tab pick the safe zone and drag it behind the wall, away from the marked zombie side. Capacity comes from the building floor area inside the zone, not from the zone size: enclose as many buildings as you can.',
+  'tutorial.l1.safeZone.cap': 'Safe zone capacity now: {cap}, needed: {goal}.',
+  'tutorial.l1.pause':
+    'Pause with the space bar or the pause button; Esc only opens the menu. You can give orders while paused, you see their effect after resuming.',
   'tutorial.l1.speed': 'Set the speed to 2x. Time is short, and so is patience.',
   'tutorial.l1.outbreak': 'The outbreak begins. Hold the line.',
   'tutorial.l1.rescue': 'Bring 200 civilians into the safe zone. Track progress under Objectives.',
   'tutorial.l2.title': 'Lesson 2: Calm Before the Storm',
   'tutorial.l2.goal': 'Build the economy, then repel a small outbreak.',
   'tutorial.l2.resources':
-    'Open the economy window: money, material, personnel, nothing else counts. Ammo and supplies run by themselves.',
+    'Open the economy window: money, material, personnel. The HQ provides a basic supply of ammo and more; supply buildings raise it, the bar shows the level.',
   'tutorial.l2.repurpose':
     'With the Economy window open, click a city building on the map and repurpose it. Only buildings in the harbor district offer a depot.',
   'tutorial.l2.population':
@@ -635,4 +645,6 @@ export const en: Record<MessageKey, string> = {
   ...CODEX_EN,
   ...M5C_EN,
   ...M6_EN,
+  ...M7_EN,
+  ...RADIO_EN,
 };

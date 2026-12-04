@@ -20,6 +20,7 @@ import {
   ZOOM_STRATEGIC,
   ZOOM_STRATEGIC_HYSTERESIS,
 } from '../../data/render';
+import { THERMAL, THERMAL_HEAT } from '../../data/render-atmosphere';
 import { settings } from '../../ui/settings/store';
 import { activeScenario } from '../../ui/ui-state';
 import { palette } from '../palette';
@@ -50,7 +51,9 @@ export class AgentsLayer {
   readonly zombieSets: AgentSet[] = [];
   readonly density: DensitySprite;
   private densityMode = false;
+  private densityDirty = false;
   private animalFamily = '';
+  private thermal = false;
   private grid = new Uint16Array(0);
   private gw = 0;
   private gh = 0;
@@ -107,11 +110,46 @@ export class AgentsLayer {
     const family = activeScenario.peek()?.pathogen ?? 'viral';
     if (family === this.animalFamily) return;
     this.animalFamily = family;
-    const color = palette.infection[family].color;
-    this.density.setColor(color);
+    this.applyTints();
+  }
+
+  /** Thermal view (GDD 5): bodies glow by heat; fungal zombies stay nearly cold. */
+  setThermal(on: boolean): void {
+    if (on === this.thermal) return;
+    this.thermal = on;
+    this.applyTints();
+  }
+
+  private heatColor(heat: number): number {
+    const a = palette.atmo.thermalCold;
+    const b = palette.atmo.thermalWarm;
+    const mix = (s: number): number => Math.round(((a >> s) & 255) * (1 - heat) + ((b >> s) & 255) * heat);
+    return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+  }
+
+  private applyTints(): void {
+    const family = (this.animalFamily || 'viral') as keyof typeof palette.infection;
+    const animalColor = palette.infection[family].color;
+    const hot = this.thermal;
+    const hotCiv = this.heatColor(THERMAL.civilianHeat);
+    this.civilians.setTint(hot ? hotCiv : palette.civilian.color);
+    this.panic.setTint(hot ? hotCiv : palette.civilianPanic.color);
+    this.panicRing.setTint(hot ? hotCiv : palette.civilianPanic.color);
     ZOMBIE_TYPES.forEach((type, i) => {
-      if (ZOMBIE_LOOK[type].family === 'animal') this.zombieSets[i]?.setTint(color);
+      const look = ZOMBIE_LOOK[type];
+      const fam = look.family;
+      const normal =
+        type === 'patientZero'
+          ? palette.patientZero.color
+          : fam === 'animal'
+            ? animalColor
+            : palette.infection[fam].color;
+      const heat = THERMAL_HEAT[type === 'patientZero' ? 'patientZero' : fam === 'animal' ? 'animal' : fam];
+      this.zombieSets[i]?.setTint(hot ? this.heatColor(heat) : normal);
     });
+    const dens = hot ? this.heatColor(THERMAL_HEAT[family]) : palette.infection[family].color;
+    this.density.setColor(dens);
+    if (this.densityMode) this.densityDirty = true;
   }
 
   private aggregate(widthM: number, heightM: number): void {
@@ -174,6 +212,10 @@ export class AgentsLayer {
       if (this.densityMode) this.aggregate(sim.widthM, sim.heightM);
     }
     this.syncAnimalTint();
+    if (this.densityDirty && this.densityMode) {
+      this.densityDirty = false;
+      this.aggregate(sim.widthM, sim.heightM);
+    }
     for (const z of this.zombieSets) {
       z.setVisible(!this.densityMode);
       if (!this.densityMode) z.update(alpha, zoom);

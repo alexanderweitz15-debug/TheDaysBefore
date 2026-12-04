@@ -8,7 +8,8 @@ export const M5C_DE = {
   'res.personnel.tip':
     'Kommt aus der Wehrpflicht: der Anteil der Bevölkerung, den du im Bevölkerungsfenster (P) als Wehrpflichtige einteilst. Jedes Regiment und jeder Ausbau bindet Personal.',
   'supply.ammo': 'Munition',
-  'supply.ammo.tip': 'Wird automatisch geliefert. Bei Mangel feuern die Regimenter seltener.',
+  'supply.ammo.tip':
+    'Das HQ liefert eine Grundversorgung, Versorgungsgebäude erhöhen sie. Bei Mangel feuern die Regimenter seltener.',
   'supply.fuel': 'Treibstoff',
   'supply.fuel.tip': 'Wird automatisch geliefert. Bei Mangel fallen Fahrzeuge und Generatoren aus.',
   'supply.food': 'Nahrung',

@@ -65,7 +65,7 @@ export const LESSON_2: Lesson = {
       id: 'repel',
       text: 'tutorial.l2.repel',
       marker: { ui: 'objectives' },
-      done: { kind: 'phase', phase: 'ended' },
+      done: { kind: 'victory' },
     },
   ],
 };

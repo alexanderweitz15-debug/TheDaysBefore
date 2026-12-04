@@ -12,9 +12,10 @@ import { CommandBar } from './hud/command-bar';
 import { ContextPanel } from './hud/context-panel';
 import { DebugPanel } from './hud/debug-panel';
 import { Minimap } from './hud/minimap';
-import { LoadingHint, OverlayBadge } from './hud/overlay-status';
+import { LoadingHint, OverlayBadge, ThermalBadge } from './hud/overlay-status';
 import { PauseBanner } from './hud/pause-banner';
 import { PerfOverlay } from './hud/perf-overlay';
+import { RadioLog } from './hud/radio-log';
 import { RegimentDialog } from './hud/regiment-dialog';
 import { RegimentList } from './hud/regiment-list';
 import { Situation } from './hud/situation';
@@ -137,6 +138,7 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
           <CommandBar sim={deps.sim} commands={deps.commands} />
           <Situation sim={deps.sim} />
           <Minimap sim={deps.sim} />
+          <RadioLog sim={deps.sim} />
           <RegimentList sim={deps.sim} commands={deps.commands} />
           <RegimentDialog sim={deps.sim} />
           <ToolHint />
@@ -146,6 +148,7 @@ function App({ deps: rawDeps }: { deps: UiDeps }) {
       )}
       <LoadingHint sim={deps.sim} />
       <OverlayBadge />
+      <ThermalBadge />
       <Debrief sim={deps.sim} />
       <LoadingScreen sim={deps.sim} />
       <DebugPanel sim={deps.sim} commands={deps.commands} />

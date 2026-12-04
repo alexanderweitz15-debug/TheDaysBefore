@@ -1,5 +1,14 @@
 /* All colors come from CSS variables set by palette-vars.ts. Sizes in rem so the UI scale (root font size) applies. */
 #ui {
+  /* Layers, low to high: HUD panels, tutorial hint, banner, pause menu, dialogs on top of it, full screens. */
+  --sz-z-hud: 3;
+  --sz-z-tutorial: 4;
+  --sz-z-banner: 5;
+  --sz-z-menu: 10;
+  --sz-z-dialog: 11;
+  --sz-z-overlay: 12;
+  --sz-z-loading: 13;
+  --sz-z-debrief: 14;
   font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   color: var(--sz-text);
   font-size: 1rem;
@@ -81,6 +90,7 @@
 
 .sz-menu {
   position: absolute;
+  z-index: var(--sz-z-menu);
   left: 2rem;
   top: 50%;
   transform: translateY(-50%);
@@ -654,11 +664,11 @@ fieldset.sz-context__group {
   color: var(--sz-accent);
 }
 .sz-briefing {
-  z-index: 5;
+  z-index: var(--sz-z-overlay);
   background: var(--sz-panel);
 }
 .sz-loading-screen {
-  z-index: 6;
+  z-index: var(--sz-z-loading);
 }
 
 /* M5: pause menu, saves, objectives, debrief, tutorial, settings tabs */
@@ -699,7 +709,7 @@ fieldset.sz-context__group {
   max-height: calc(100% - 4rem);
   overflow-y: auto;
   padding: 1.25rem;
-  z-index: 4;
+  z-index: var(--sz-z-dialog);
 }
 .sz-saves header {
   display: flex;
@@ -762,7 +772,7 @@ fieldset.sz-context__group {
   margin: 0.35rem 0 0;
 }
 .sz-debrief {
-  z-index: 7;
+  z-index: var(--sz-z-debrief);
   width: min(72rem, calc(100% - 2rem));
 }
 .sz-debrief__head {
@@ -865,7 +875,7 @@ fieldset.sz-context__group {
   max-width: calc(100% - 2rem);
   padding: 0.6rem 0.9rem;
   border-color: var(--sz-accent);
-  z-index: 3;
+  z-index: var(--sz-z-tutorial);
 }
 .sz-tut p {
   margin: 0.35rem 0 0.5rem;
@@ -877,7 +887,7 @@ fieldset.sz-context__group {
 }
 .sz-tut-zombie {
   position: fixed;
-  z-index: 3;
+  z-index: var(--sz-z-tutorial);
   pointer-events: none;
   display: flex;
   flex-direction: column;
@@ -903,7 +913,7 @@ fieldset.sz-context__group {
   pointer-events: none;
   border: 2px dashed var(--sz-focus);
   border-radius: 6px;
-  z-index: 3;
+  z-index: var(--sz-z-tutorial);
   animation: sz-tut-pulse 1.2s ease-in-out infinite;
 }
 @keyframes sz-tut-pulse {
@@ -918,7 +928,7 @@ fieldset.sz-context__group {
 }
 .sz-settings,
 .sz-saves {
-  z-index: 4;
+  z-index: var(--sz-z-dialog);
 }
 
 /* M5 B3: clearer HUD. Top bar in three zones, situation card, build bar with icons. */
@@ -1293,7 +1303,7 @@ fieldset.sz-context__group {
   padding: 0.25rem 1rem;
   font-size: 0.875rem;
   border-color: var(--sz-accent);
-  z-index: 4;
+  z-index: var(--sz-z-banner);
   pointer-events: none;
 }
 
@@ -1345,7 +1355,7 @@ fieldset.sz-context__group {
   top: 2rem;
   bottom: 2rem;
   width: min(48rem, calc(100% - 26rem));
-  z-index: 5;
+  z-index: var(--sz-z-overlay);
   display: flex;
   flex-direction: column;
   padding: 1rem 1.25rem;
@@ -1539,7 +1549,7 @@ fieldset.sz-context__group {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  z-index: 3;
+  z-index: var(--sz-z-hud);
 }
 .sz-excard {
   padding: 0.6rem 0.75rem;
@@ -1621,6 +1631,7 @@ fieldset.sz-context__group {
 }
 .sz-regs {
   position: absolute;
+  z-index: var(--sz-z-hud);
   left: 1rem;
   top: 4.5rem;
   width: 18.5rem;
@@ -1747,4 +1758,93 @@ fieldset.sz-context__group {
 }
 .sz-supply__item.sz-level--crit {
   border: 2px solid var(--sz-danger);
+}
+
+/* M7: environment indicator, radio log, thermal badge */
+.sz-env {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.sz-env__now,
+.sz-env__wind,
+.sz-env__fc {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.sz-env__forecast {
+  display: inline-flex;
+  gap: 0.5rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid var(--sz-panel-border);
+}
+.sz-env__phase,
+.sz-env__dim {
+  color: var(--sz-text-dim);
+}
+.sz-radio {
+  position: absolute;
+  right: 1rem;
+  bottom: 15.5rem;
+  width: 16rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+}
+.sz-radio h3 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0 0 0.25rem;
+  font-size: 0.8125rem;
+}
+.sz-radio__toggle {
+  min-width: 1.5rem;
+  padding: 0 0.4rem;
+}
+.sz-radio__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 9rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sz-radio__line {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.1rem 0;
+  cursor: pointer;
+}
+.sz-radio__mark {
+  display: inline-block;
+  min-width: 1.4rem;
+  font-weight: 700;
+}
+.sz-radio__time {
+  color: var(--sz-text-dim);
+}
+.sz-radio__msg--critical .sz-radio__line {
+  color: var(--sz-danger);
+}
+.sz-radio__msg--warning .sz-radio__line {
+  color: var(--sz-warn);
+}
+.sz-radio__empty {
+  color: var(--sz-text-dim);
+}
+.sz-thermal-badge {
+  position: absolute;
+  left: 50%;
+  top: 4.5rem;
+  transform: translateX(-50%);
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
 }

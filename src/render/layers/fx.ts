@@ -4,6 +4,7 @@
 import { Container, Graphics, type Renderer } from 'pixi.js';
 import { FX_TYPES, type FxType } from '../../core/types/combat';
 import type { SnapshotView } from '../../core/types/snapshot';
+import { LIGHT } from '../../data/render-atmosphere';
 import {
   CRATER_CAPACITY,
   EXPLOSION_DEFAULT_RADIUS_M,
@@ -21,7 +22,7 @@ import {
 } from '../../data/render-combat';
 import { settings } from '../../ui/settings/store';
 import { palette } from '../palette';
-import { cameraShake, cameraView } from '../view-state';
+import { cameraShake, cameraView, pushLightFlash } from '../view-state';
 import { ParticleSet } from './particles';
 import { shapeTexture } from './shapes';
 
@@ -106,6 +107,8 @@ export class FxLayer {
         const f = FX.shot;
         const fx = Math.cos(param);
         const fy = Math.sin(param);
+        // Muzzle light for the night layer; not with flash protection.
+        if (!calm) pushLightFlash(x, y, LIGHT.muzzleM, nowMs, LIGHT.muzzleS * 1000);
         const size = f.flashM * (0.8 + rnd() * 0.4);
         this.stars.spawn(
           x + fx * 0.8,
@@ -261,6 +264,7 @@ export class FxLayer {
     const f = FX.explosion;
     const r = radius * scale;
     const calm = settings.noFlashes.peek() || settings.reducedMotion.peek();
+    if (!calm) pushLightFlash(x, y, r * LIGHT.explosionFactor, nowMs, LIGHT.explosionS * 1000);
     // Pressure wave ring: always shown, it carries the blast radius information.
     this.rings.spawn(x, y, 0, 0, f.ringMs, r * 0.3, r * 2 * f.ringEndFactor, 0.9, 0, palette.combat.shock);
     // Bright flash is a light flash: replaced by a dim fireball when flashes are off.
