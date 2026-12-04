@@ -302,3 +302,4 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 07:32 | M7 | hauptagent | FIX | Funk zeigte Wetter/Mutation als Index ('Wetterwechsel: 0'); radioText übersetzt Enum-Parameter | src/ui/radio-text.ts | Browser-Befund
 2026-12-04 07:38 | M7 | hauptagent | ABNAHME | M7 abgenommen (Sim-Leistung, Effekt-Schalter, Funk-Vollständigkeit); Render-FPS echte GPU offen; Bericht docs/progress/M7.md | - | a390162..40aba85
 2026-12-04 07:38 | M5 | sim-engine | AUFTRAG | M5d-A Neulings-Bot gewinnt L1/L2/Quellbach, HQ-Grundversorgung, Lektions-/Szenariowerte | src/sim/ src/data/scenarios/ src/data/tutorial/ | -
+2026-12-04 07:48 | M7 | hauptagent | CI | Pages-CI grün, M7 live | .github/workflows/pages.yml | run 47290908719
