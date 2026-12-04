@@ -10,8 +10,10 @@ export const SCENARIO = {
   patientZeroSite: 'waterworks',
   farmDurationS: 540,
   classicStart: false,
-  startResources: { money: 5200, material: 450, personnel: 50 },
+  startResources: { money: 12000, material: 1600, personnel: 50 },
   difficulty: 'normal',
   victory: { kinds: ['eradication', 'evacuation'], all: false },
+  // Until rail and road evacuation exist (M8), sheltered civilians count as evacuated: 30 % fits safe zones.
+  evacuationShare: 0.3,
   medals: { bronze: 1800, silver: 4200, gold: 7500 },
 };

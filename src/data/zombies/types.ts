@@ -80,14 +80,22 @@ export const SPECIAL_TYPES: Partial<Record<ZombieType, SpecialTypeSpec>> = {
   gasWraith: { ...base, speedMps: 3.0, hp: 70, armor: 0, gasImmune: true },
   armorSkin: { ...base, speedMps: 0.8, hp: 400, armor: 0, smallArmsArmor: 0.6, radiusM: 0.45 },
   rat: { ...base, speedMps: 2, hp: 20, armor: 0, attackDamage: 4, usesSewer: true, radiusM: 0.2 },
-  dog: { ...base, speedMps: 8, hp: 40, armor: 0, attackDamage: 10, radiusM: 0.3 },
+  // GDD 8 type 18: animals 2 to 8 m/s. Dogs are "very fast" but stay near a running human (5 m/s) and the
+  // sprinter (4.5 m/s) instead of outrunning everything at the 8 m/s top of the range.
+  dog: { ...base, speedMps: 6, hp: 40, armor: 0, attackDamage: 10, radiusM: 0.3 },
   crow: { ...base, speedMps: 6, hp: 20, armor: 0, attackDamage: 3, fliesOverWalls: true, radiusM: 0.2 },
 };
 
 /** Infected animals per outbreak and family (GDD 8 type 18: carry the family's pathogen). */
 export const ANIMALS = {
-  /** Spawned with the outbreak around patient zero; per family the animal mix. */
-  perOutbreak: 30,
+  /**
+   * Released releaseAfterS after the outbreak around its site; per family the animal mix. GDD 8 type 18 gives
+   * animals as one of 18 types and only parasitic spreads through them (GDD 7): a handful of carriers that show up
+   * once the pathogen has reached the animals, not a pack that is the outbreak itself (M5d: 30 dogs at once
+   * turned every viral outbreak town-wide within a minute).
+   */
+  perOutbreak: 6,
+  releaseAfterS: 120,
   /** Spawn radius around patient zero (meters). */
   spreadM: 60,
   mix: {

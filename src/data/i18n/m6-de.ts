@@ -142,6 +142,8 @@ export const M6_DE = {
   'scenario.quellbach.name': 'Quellbach',
   'scenario.quellbach.briefing':
     'Kleinstadt an einem Stausee. Im Wasserwerk wurde ein bakterieller Erreger gefunden, das Trinkwasser ist verdächtig. Die Inkubation ist lang, die Geduld der Bevölkerung kürzer. Sichere die Wasserversorgung und halte Feuer bereit.',
+  'scenario.quellbach.hint':
+    'Hinweis: Stell früh einen Trupp direkt ans Wasserwerk. Solange er dort steht, können Infizierte das Trinkwasser nicht verseuchen.',
   'scenario.quellbach.goal': 'Alle Infizierten vernichten oder die Stadt evakuieren.',
   'scenario.moorfeld.name': 'Moorfeld',
   'scenario.moorfeld.briefing':

@@ -144,6 +144,8 @@ export const M6_EN: Record<keyof typeof M6_DE, string> = {
   'scenario.quellbach.name': 'Quellbach',
   'scenario.quellbach.briefing':
     'Small town on a reservoir. A bacterial pathogen was found in the waterworks and the drinking water is suspect. Incubation is long, the patience of the population is shorter. Secure the water supply and keep fire ready.',
+  'scenario.quellbach.hint':
+    'Tip: Post a squad right at the waterworks early. While it stands there, the infected cannot contaminate the drinking water.',
   'scenario.quellbach.goal': 'Destroy all infected or evacuate the town.',
   'scenario.moorfeld.name': 'Moorfeld',
   'scenario.moorfeld.briefing':
