@@ -9,6 +9,8 @@ const SLOW = [
   'tests/determinism.test.ts',
   'tests/m5-acceptance.test.ts',
   'src/sim/combat/counters.test.ts',
+  'src/sim/bots/novice.test.ts',
+  'src/sim/bots/novice-controls.test.ts',
 ];
 
 export default defineConfig({

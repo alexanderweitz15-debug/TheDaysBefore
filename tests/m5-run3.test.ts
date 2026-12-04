@@ -3,9 +3,9 @@
 // Fixed in M5d-B: save list names, menu z-index, lesson 2 end condition (now normal tests).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Command } from '../src/core/commands';
 import { SimHost } from '../src/core/sim-host';
-import type { WorldOptions } from '../src/core/types/sim';
+import { TERRAIN } from '../src/core/types/map';
+import { ZONES } from '../src/data/agents/civilians';
 import { de } from '../src/data/i18n/de';
 import { makeSkirmish } from '../src/data/scenarios';
 import { LESSONS } from '../src/data/tutorial';
@@ -49,32 +49,31 @@ describe('M5 run 3: pause menu stays clickable above the regiment list', () => {
 });
 
 describe('M5 run 3: lesson 1 text matches the safe zone capacity rule', () => {
-  // GDD 7 and zones.ts safeCapacity: capacity counts building cells only. Lesson text tutorial.l1.safeZone promises
-  // "0,5 Menschen je m2, fuer 200 Gerettete mindestens 400 m2, etwa 20 mal 20 m". On a normal street grid a 20x20 m
-  // zone holds far less than 200 (UI run: 24x22 m gave 0/72), so a player who follows the text cannot reach the goal.
-  it.fails('a 20 x 20 m zone placed on built-up ground holds 200 on average', () => {
+  // GDD 7 and zones.ts safeCapacity: capacity counts building area only (0,5 per m2). Step 8 explains that; the
+  // goal (sheltered condition of the lesson) must be reachable with the buildings around the lesson site (the HQ).
+  const REACH_M = 240;
+
+  it('buildings within reach of the lesson site hold at least the target capacity', () => {
     const def = LESSONS[0]!.scenario;
-    const options: WorldOptions = { size: def.size, scenario: def };
-    const host = new SimHost(def.seed, options, createWorld);
-    const cmd = (type: Command['type'], payload: unknown): void =>
-      host.enqueue({ tick: host.tick, playerId: 0, type, payload } as Command);
-    const caps: number[] = [];
-    const size = 20;
-    const { widthCells, cellSizeM } = host.world.map;
-    const mapM = widthCells * cellSizeM;
-    for (let x = 100; x < mapM - 100 && caps.length < 12; x += 80) {
-      const y = mapM / 2 + (caps.length % 3) * 60 - 60;
-      cmd('PlaceSafeZone', { x0: x, y0: y, x1: x + size, y1: y + size });
-      host.runTick();
-      const zones = host.world.zones();
-      const z = zones[zones.length - 1];
-      if (z) caps.push(z.capacity);
-      if (z) cmd('RemoveZone', { id: z.id });
-      host.runTick();
-    }
-    expect(caps.length).toBeGreaterThan(5);
-    const mean = caps.reduce((a, b) => a + b, 0) / caps.length;
-    expect(mean).toBeGreaterThanOrEqual(200);
+    const goalStep = LESSONS[0]!.steps.find((st) => st.done.kind === 'sheltered');
+    const goal = goalStep?.done.kind === 'sheltered' ? goalStep.done.min : 0;
+    expect(goal).toBeGreaterThan(0);
+    const host = new SimHost(def.seed, { size: def.size, scenario: def }, createWorld);
+    host.runTick();
+    const { map } = host.world;
+    const cm = map.cellSizeM;
+    const hq = host.world.mission().buildings.find((b) => b.kind === 'hq');
+    const B = map.buildings;
+    const id = hq?.buildingId ?? -1;
+    const cx = id >= 0 ? ((B.x[id] as number) + (B.w[id] as number) / 2) * cm : (map.widthCells * cm) / 2;
+    const cy = id >= 0 ? ((B.y[id] as number) + (B.h[id] as number) / 2) * cm : (map.heightCells * cm) / 2;
+    let cells = 0;
+    for (let y = 0; y < map.heightCells; y++)
+      for (let x = 0; x < map.widthCells; x++) {
+        if (map.terrain[y * map.widthCells + x] !== TERRAIN.building) continue;
+        if (Math.abs((x + 0.5) * cm - cx) <= REACH_M && Math.abs((y + 0.5) * cm - cy) <= REACH_M) cells++;
+      }
+    expect(cells * cm * cm * ZONES.safeZoneCapacityPerM2).toBeGreaterThanOrEqual(goal);
   });
 });
 
