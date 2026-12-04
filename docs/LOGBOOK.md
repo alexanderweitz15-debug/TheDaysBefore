@@ -262,3 +262,8 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-03 21:28 | M5 | gameplay-ui | FERTIG | Tutorial: Schrittzustand stabil, L1 Kosten/Material/Kapazität/Zombieseite, Schritt 2, Ausbau Stufe 4, Regimentsliste scrollbar, Lektion-gescheitert-Dialog, Hinweisfeld rechts, L2 Wehrpflichtige | src/ui/ src/data/tutorial/ src/data/i18n/ | UI sauber; Rücksprung nicht reproduziert; L1 nicht bis Ende gespielt
 2026-12-03 21:29 | M5 | sim-helfer | FERTIG | Stranded nur mit Menschen, Lektion-Totalverlust = populationLost, hold ab Ausbruch, 3 Tests | src/sim/outcome/ | outcome 28 grün; Rest rot nur in laufender Konter-Arbeit
 2026-12-03 21:33 | M5 | hauptagent | COMMIT | M5-Fixes isoliert im Worktree geprüft (check, 450 Tests grün) und auf main | src/sim/outcome/ src/ui/ src/data/tutorial/ | dfeda40
+2026-12-04 01:01 | M6 | hauptagent | FEHLER | 5-Stunden-Limit; sim-engine Konter-Balance mitten in der Messung gestoppt (Arbeitsbaum ungeprüft, Backup-Branch) | - | -
+2026-12-04 01:01 | M6 | hauptagent | START | Limit zurückgesetzt, sim-engine Konter-Balance fortgesetzt | - | -
+2026-12-04 01:12 | - | hook | KOMPAKT | Kontext kompaktiert, Wiederherstellung nötig | - | -
+2026-12-04 01:35 | M6 | sim-engine | FERTIG | Konter-Balance: viral MG +44 %, bakteriell ABC, Pilz Flammen +108 %, chemisch Mörser; parasitär verfehlt (Flammen statt Scharfschützen, it.fails); Pilz-Fruchtkörper-Regel | src/sim/ src/data/ bench/counters.ts | check sauber, 456 grün, Bench im Ziel (30k 11,7 ms)
+2026-12-04 01:35 | M6 | hauptagent | ENTSCHEIDUNG | Parasitär-Ziel Pioniere (selbstständiges Kanaldeckel-Versiegeln) im eigenen Szenario; counters.test.ts in SLOW; GDD-Abweichungen in PROPOSALS | docs/DECISIONS.md vitest.config.ts docs/PROPOSALS.md | -

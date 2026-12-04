@@ -40,3 +40,6 @@ Feuer bleibt bei bakteriell/parasitär wirksam, nur nicht bestes Mittel. Nanotec
 - "Horde abgeschnitten" setzt mindestens einen lebenden Menschen (Zivilist oder Soldat) voraus. Ohne Menschen nie Sieg.
 - Unverlierbare Lektionen: Totalverlust beendet die Lektion als gescheitert (Debrief mit Wiederholen), nicht als Sieg und nicht als erledigt.
 - Ziel "Halten" zählt erst ab Ausbruch.
+
+## 2026-12-04 Parasitär: Konter-Ziel Pioniere statt Scharfschützen
+Scharfschützen sind gegen parasitäre Horden nicht als bester Konter zu balancieren. GDD 8 nennt für parasitär Feuer, Licht, Kanaldeckel versiegeln; Feuer ist schon der Pilz-Konter. Daher: Ziel parasitär = Pioniere. Neue Regel: Pionier-Regimenter versiegeln Kanaldeckel in ihrem Radius selbstständig (Kosten aus Daten). Gemessen in einem eigenen parasitären Szenario, in dem die Horde über die Kanalisation nachkommt.

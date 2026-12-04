@@ -114,3 +114,12 @@ graph.ts: Brückenstücke enden exakt an Uferpunkten (4 m Überstand nur beim Ma
 - S&D: Regimenter verteilen sich auf verschiedene Schwärme, bleiben dran, ohne Sicht bis 4 m heran, jagende Trupps ×1,5 Tempo (REGIMENT_RULES.closeInM, huntSpeedFactor).
 - Wirtschaftstests auf 3 Ressourcen; SEWER.infestedWindowS als Daten.
 - Bench: 30k/10k ~8,9 ms (p95 ~10–11), alle 22–26 % besser als Referenz.
+
+## Nachtrag M6-Konter
+- Szenario/Score: sim/combat/counter-scenario.ts (Karte 31337 klein, Posten 264/206, Horde 2700 + 180 Tiere in 6 Wellen alle 20 s, Budget 4350, Munition jede Sekunde aufgefüllt). score = (kills − left − 2·losses − 2·infected − 2·breakthroughs) × Budget/ausgegeben; left = am Ende lebende Zombies (inkl. Fruchtkörper). Seeds 101/202, Mindestabstand 10 %.
+- Tests: combat/counters.test.ts (Seed 101 je Familie, ~6 min, gehört in SLOW-Liste) + Mutationstest (MG einseitig -> keratinized reproduzierbar, gemischt -> keine). Volle Tabelle: `pnpm tsx bench/counters.ts` (Exit 1 bei Verfehlung).
+- Familien-Multiplikatoren (FamilySpec.weakness, jetzt auch viral) in data/pathogens/families.ts; Typpanzer smallArmsArmor 0,6 für Sporenträger/Myzelwucherer; SPECIAL_BEHAVIOUR.sniperSkips ['larvaSwarm'].
+- Neue Regeln: Flächenwaffen mit Massenschutz (areaMaxTargets: Schaden × cap/Anzahl), gasImmune in hitZombie, ABC-Trupp Sprühwaffe (Gas-Fläche + Hazard-Räumung, cbrnSprayClear), Mörser-Nahverteidigung (sidearm, eigener Scan-Takt) und Besatzungs-Sichtweite MORTAR.crewSpotRadiusM 70, soldierInfections im Recorder.
+- Pilz: Leichen getöteter Zombies werden mit FamilySpec.killedCorpseRiseChance (0,8) nach corpseRiseDelayS zu Fruchtkörpern (GDD 8 „wächst aus Leichen“), Brandmunition verbrennt sie; Fruchtkörper selbst nie. Outbreak.killedRiseTick zieht rng nur bei Chance > 0.
+- Offen: parasitär -> Scharfschützen nicht erreichbar (Durchsatz; Flammen klar vorn), Test als it.fails markiert; Entscheidung Hauptagent.
+- Abweichungen GDD: ABC Reichweite 18/dps 60, Scharfschützen dps 80, Mörser dps 150 r 8 cap 10.
