@@ -8,7 +8,9 @@ import type { CityMapData } from '../src/core/types/map';
 import { TERRAIN } from '../src/core/types/map';
 import type { SimWorld, WorldOptions } from '../src/core/types/sim';
 import { CITY_SIZES } from '../src/data/city/generator';
-import { createWorld } from '../src/sim/world';
+import { setupEnvironment, setWind } from '../src/sim/environment/environment';
+import { igniteBuilding } from '../src/sim/environment/fires';
+import { type CityWorld, createWorld } from '../src/sim/world';
 
 /** GDD section 4: sim tick budget at full load. */
 const TICK_TARGET_MS = 20;
@@ -40,6 +42,8 @@ interface TickScenario {
   expectedCivilians?: number;
   /** Extra checks on the finished world; returns error messages. */
   verify?: (world: SimWorld) => string[];
+  /** World factory; default createWorld. Used to set up weather and fires before the first tick. */
+  create?: (seed: number, options: WorldOptions) => SimWorld;
 }
 
 /** Measures createWorld wall time. One discarded warm-up run, then `runs` measured runs. */
@@ -179,6 +183,20 @@ function combatCommands(): Command[] {
   return cmds;
 }
 
+const FIRE_COUNT = 20;
+const WIND_MPS = 10;
+
+/** Medium city at night in rain with steady wind and FIRE_COUNT burning buildings spread over the map (M7). */
+function weatherNightFires(seed: number, options: WorldOptions): SimWorld {
+  const w = createWorld(seed, options) as CityWorld;
+  setupEnvironment(w.s, { season: 'autumn', weather: 'rain', dayPhase: 0 });
+  setWind(w.s, 0.6, WIND_MPS);
+  const total = w.map.buildings.count;
+  for (let i = 0; i < FIRE_COUNT; i++)
+    igniteBuilding(w.s, Math.floor(((i + 0.5) * total) / FIRE_COUNT), false);
+  return w;
+}
+
 /** Add scenarios here (M2 and later). */
 const SCENARIOS: Scenario[] = [
   {
@@ -252,6 +270,25 @@ const SCENARIOS: Scenario[] = [
       return errors;
     },
   },
+  {
+    // Rain, wind, night and 20 burning buildings on the medium load: light, sight, fire spread and smoke on top.
+    kind: 'tick',
+    name: 'weather-night-fires',
+    seed: 1,
+    options: { size: 'medium' },
+    warmupTicks: 100,
+    measureTicks: 600,
+    commands: spawnBursts(30_000, 1000, 'zombie', 0),
+    create: weatherNightFires,
+    expectedZombies: 30_000,
+    expectedCivilians: CITY_SIZES.medium.population,
+    verify: (w) => {
+      const burning = (w as CityWorld).s.fires.bCount;
+      return burning < FIRE_COUNT
+        ? [`expected at least ${FIRE_COUNT} burning buildings, got ${burning}`]
+        : [];
+    },
+  },
   { kind: 'gen', name: 'gen-medium', seed: 1, options: { size: 'medium' }, runs: 8 },
 ];
 
@@ -277,7 +314,7 @@ function runTick(sc: TickScenario): Outcome {
   const host = new SimHost(
     sc.seed,
     sc.options,
-    createWorld,
+    sc.create ?? createWorld,
     (ms) => {
       if (measuring) timings.push(ms);
     },

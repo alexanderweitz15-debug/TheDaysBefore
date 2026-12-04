@@ -95,6 +95,7 @@ export class FakeWorld implements SimWorld {
   projectileCount = 0;
   fxCount = 0;
   structuresVersion = 0;
+  buildingStatesVersion = 0;
   zonesVersion = 0;
   stepsRun = 0;
   readonly calls: string[] = [];
@@ -220,6 +221,10 @@ export class FakeWorld implements SimWorld {
     return [];
   }
 
+  buildingStates(): Uint8Array {
+    return new Uint8Array(this.map.buildings.count);
+  }
+
   debugField(_kind: DebugFieldKind): DebugField | null {
     return null;
   }
@@ -268,6 +273,16 @@ export function fakeMission(): MissionView {
       maxActive: 0,
     },
     codex: { unlocked: [] },
+    environment: {
+      dayPhase: 0.5,
+      daylight: 1,
+      weather: 'clear',
+      intensity: 0,
+      wind: { dirRad: 0, speedMps: 0 },
+      forecast: [],
+      gridPowered: true,
+    },
+    radio: [],
   };
 }
 
