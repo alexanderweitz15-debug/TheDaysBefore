@@ -31,11 +31,22 @@ function familySetup(s: SimState, x: number, y: number): void {
   }
   if (f.routes.includes('sewer')) seedSewer(s, x, y);
   if (!s.mission.active) return;
-  // GDD 8 type 18: infected animals carry the family's pathogen (missions; free mode keeps the M2 outbreak).
+  // GDD 8 type 18: infected animals carry the family's pathogen; they turn up once it has reached the animals
+  // (missions only, free mode keeps the M2 outbreak).
+  const name = FAMILY_ORDER[o.familyIndex] as keyof typeof ANIMALS.mix;
+  if (!ANIMALS.mix[name] || ANIMALS.perOutbreak <= 0) return;
+  s.markExtended();
+  o.animalsAt = s.tick + Math.floor(ANIMALS.releaseAfterS * TICK_RATE);
+}
+
+/** Releases the infected animals of the outbreak around its site once their time has come. */
+function releaseAnimals(s: SimState): void {
+  const o = s.outbreak;
+  if (o.animalsAt < 0 || s.tick < o.animalsAt) return;
+  o.animalsAt = -1;
   const name = FAMILY_ORDER[o.familyIndex] as keyof typeof ANIMALS.mix;
   const mix = ANIMALS.mix[name] as Partial<Record<ZombieType, number>> | undefined;
   if (!mix) return;
-  s.markExtended();
   const kinds = Object.keys(mix) as ZombieType[];
   let total = 0;
   for (const k of kinds) total += mix[k] as number;
@@ -51,8 +62,8 @@ function familySetup(s: SimState, x: number, y: number): void {
     }
     const ang = s.rng.nextInt(0, ANGLE_UNITS);
     const d = ANIMALS.spreadM * s.rng.nextFloat();
-    const ax = Math.min(Math.max(x + cosU(ang) * d, 1), s.sizeM - 1);
-    const ay = Math.min(Math.max(y + sinU(ang) * d, 1), s.sizeM - 1);
+    const ax = Math.min(Math.max(o.x + cosU(ang) * d, 1), s.sizeM - 1);
+    const ay = Math.min(Math.max(o.y + sinU(ang) * d, 1), s.sizeM - 1);
     spawnZombie(s, ax, ay, type);
   }
 }
@@ -87,6 +98,7 @@ function turnType(s: SimState, x: number, y: number, tick: number): number {
 }
 
 export function advanceInfection(s: SimState): void {
+  releaseAnimals(s);
   const c = s.civilians;
   const turn = s.ct.turnTick;
   const tick = s.tick;

@@ -20,6 +20,8 @@ function clearInfection(w: CityWorld): void {
   for (let i = 0; i < s.zombies.highWater; i++) if (s.zombies.alive[i]) killZombie(s, i);
   for (let j = 0; j < s.civilians.highWater; j++)
     if (s.civilians.alive[j] && (s.ct.turnTick[j] as number) >= 0) removeCivilian(s, j);
+  // Cancel the delayed animal release (ANIMALS.releaseAfterS) as well.
+  s.outbreak.animalsAt = -1;
 }
 
 /** Classic start: the outbreak begins on the next tick. */

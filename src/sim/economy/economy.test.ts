@@ -16,8 +16,20 @@ import { spawnZombie, ZT_WALKER } from '../horde/zombie-traits';
 import { CityWorld } from '../world';
 import { EB_KINDS, R, SUPPLIES } from './economy';
 import { buildingCentre, PASS_MIN } from './production';
-import { buildingIn, bview, missionWorld, passes, run, SEED, send, view } from './test-fixtures';
+import {
+  buildingIn,
+  bview,
+  missionWorld,
+  passes,
+  run,
+  SEED,
+  send,
+  view,
+  withoutBaseSupply,
+} from './test-fixtures';
 
+/** Rules about stocks running dry: the HQ base supply would refill them, so it is off here. */
+const itNoBase = (name: string, fn: () => void) => it(name, () => withoutBaseSupply(fn));
 const repurpose = (w: CityWorld, buildingId: number, kind: (typeof EB_KINDS)[number]) =>
   send(w, { playerId: 0, type: 'RepurposeBuilding', payload: { buildingId, kind } });
 const assign = (w: CityWorld, workers: number, conscripts = 0, helpers = 0) =>
@@ -46,6 +58,35 @@ describe('economy: setup and free mode', () => {
     expect(free.counters.budget).toBe(ECONOMY_M3.startBudget);
     expect(free.s.eco.active).toBe(false);
     expect(free.mission()).toMatchObject({ phase: 'defense', countdownTicks: null, buildings: [] });
+  });
+});
+
+describe('economy: HQ base supply (M5d)', () => {
+  it('the HQ delivers ammo, fuel and food from data, so empty stocks refill; an overrun HQ delivers nothing', () => {
+    const w = missionWorld();
+    const e = w.s.eco;
+    const out = ECONOMY_BUILDINGS.hq.outputsPerMin;
+    const base = { ammo: out.ammo ?? 0, fuel: out.fuel ?? 0, food: out.food ?? 0 };
+    expect(base.ammo).toBeGreaterThan(0);
+    expect(base.fuel).toBeGreaterThan(0);
+    expect(base.food).toBeGreaterThan(0);
+    e.amount[R.ammo] = 0;
+    e.amount[R.fuel] = 0;
+    e.amount[R.food] = 0;
+    passes(w, 3);
+    // Nothing draws ammo or fuel yet: three passes of output stay in the stock.
+    expect(e.amount[R.ammo]).toBeCloseTo(3 * base.ammo * PASS_MIN, 6);
+    expect(e.amount[R.fuel]).toBeCloseTo(3 * base.fuel * PASS_MIN, 6);
+    // Food is eaten in the same pass: coverage = base / need (capped at 1), never 0.
+    const need = e.population * POPULATION.foodPerResidentPerMin * w.s.env.foodUse;
+    expect(view(w).supply.food).toBeCloseTo(Math.min(1, base.food / need), 6);
+    expect(view(w).supply.food).toBeGreaterThan(0);
+    // Overrun: zombies at the HQ walls stop the base supply.
+    const a0 = e.amount[R.ammo] as number;
+    for (let k = 0; k < 20; k++) spawnZombie(w.s, e.hqX, e.hqY, ZT_WALKER);
+    passes(w, 1);
+    expect(e.overrun[e.hq]).toBe(1);
+    expect(e.amount[R.ammo]).toBe(a0);
   });
 });
 
@@ -90,32 +131,35 @@ describe('economy: repurposing and production', () => {
     expect(bview(w, b)).toMatchObject({ workers: 0, bottleneck: 'workers', outputPerMin: {} });
   });
 
-  it('power: consumers without supply stop (bottleneck power); a fuelled generator powers them, no fuel = input', () => {
-    const w = missionWorld();
-    const e = w.s.eco;
-    e.amount[R.fuel] = 0;
-    const lab = buildingIn(w, 'hospital');
-    repurpose(w, lab, 'lab');
-    const gen = buildingIn(w, 'residential');
-    repurpose(w, gen, 'generator');
-    for (const b of [lab, gen]) e.progress[e.slotOf[b] as number] = 1;
-    assign(w, 100);
-    passes(w, 2);
-    expect(bview(w, gen)?.bottleneck).toBe('input');
-    expect(bview(w, lab)).toMatchObject({ bottleneck: 'power', powered: false });
-    expect(e.amount[R.power]).toBeLessThan(0);
-    expect(view(w).supply.power).toBe(0);
-    e.amount[R.fuel] = 100;
-    passes(w, 2);
-    // A generator (30) covers a lab (20).
-    expect(bview(w, lab)).toMatchObject({ bottleneck: null, powered: true });
-    expect(e.amount[R.power]).toBeCloseTo(
-      -ECONOMY_BUILDINGS.generator.power - ECONOMY_BUILDINGS.lab.power,
-      3,
-    );
-    expect(view(w).supply.power).toBe(1);
-    expect(e.amount[R.fuel]).toBeLessThan(100);
-  });
+  itNoBase(
+    'power: consumers without supply stop (bottleneck power); a fuelled generator powers them, no fuel = input',
+    () => {
+      const w = missionWorld();
+      const e = w.s.eco;
+      e.amount[R.fuel] = 0;
+      const lab = buildingIn(w, 'hospital');
+      repurpose(w, lab, 'lab');
+      const gen = buildingIn(w, 'residential');
+      repurpose(w, gen, 'generator');
+      for (const b of [lab, gen]) e.progress[e.slotOf[b] as number] = 1;
+      assign(w, 100);
+      passes(w, 2);
+      expect(bview(w, gen)?.bottleneck).toBe('input');
+      expect(bview(w, lab)).toMatchObject({ bottleneck: 'power', powered: false });
+      expect(e.amount[R.power]).toBeLessThan(0);
+      expect(view(w).supply.power).toBe(0);
+      e.amount[R.fuel] = 100;
+      passes(w, 2);
+      // A generator (30) covers a lab (20).
+      expect(bview(w, lab)).toMatchObject({ bottleneck: null, powered: true });
+      expect(e.amount[R.power]).toBeCloseTo(
+        -ECONOMY_BUILDINGS.generator.power - ECONOMY_BUILDINGS.lab.power,
+        3,
+      );
+      expect(view(w).supply.power).toBe(1);
+      expect(e.amount[R.fuel]).toBeLessThan(100);
+    },
+  );
 
   it('chains have at most two stages: every input is produced by a building without inputs', () => {
     for (const k of EB_KINDS) {
@@ -175,7 +219,7 @@ describe('economy: income and purchases', () => {
     expect(income(50, 50)).toBeCloseTo(base * (1 - 0.5 * POPULATION.conscriptTaxPenalty), 1);
   });
 
-  it('food is eaten every pass; without food the population goes hungry and the coverage drops', () => {
+  itNoBase('food is eaten every pass; without food the population goes hungry and the coverage drops', () => {
     const w = missionWorld();
     const e = w.s.eco;
     e.amount[R.food] = 100;
@@ -189,7 +233,7 @@ describe('economy: income and purchases', () => {
     expect(view(w).supply.food).toBe(0);
   });
 
-  it('coverage is delivered / demanded per pass: half the food eaten covers one half', () => {
+  itNoBase('coverage is delivered / demanded per pass: half the food eaten covers one half', () => {
     const w = missionWorld();
     const e = w.s.eco;
     passes(w, 1);
@@ -254,69 +298,79 @@ describe('economy: income and purchases', () => {
     expect(e.amount[R.ammo]).toBe(ammo0);
   });
 
-  it('purchase includes the full loadout without touching the stock; refill at depot/HQ draws from the stock', () => {
-    const w = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });
-    const s = w.s;
-    const e = s.eco;
-    e.amount[R.ammo] = 100;
-    const n = s.n;
-    const c0 = s.cellOf(e.hqX, e.hqY);
-    let c = c0;
-    while (!s.walkable[c]) c++;
-    send(w, {
-      playerId: 0,
-      type: 'PlaceUnit',
-      payload: { unitType: 'infantry', x: ((c % n) + 0.5) * s.cellM, y: (Math.floor(c / n) + 0.5) * s.cellM },
-    });
-    let u = 0;
-    while (!s.units.pool.alive[u]) u++;
-    expect(w.unitCount).toBe(1);
-    expect(s.units.ammo[u]).toBe(UNITS.infantry.ammo);
-    expect(e.amount[R.ammo]).toBe(100);
-    s.units.ammo[u] = 0;
-    e.amount[R.ammo] = 50;
-    run(w, 40);
-    expect(s.units.ammo[u]).toBeGreaterThan(0);
-    expect((s.units.ammo[u] as number) + (e.amount[R.ammo] as number)).toBeCloseTo(50, 3);
-  });
+  itNoBase(
+    'purchase includes the full loadout without touching the stock; refill at depot/HQ draws from the stock',
+    () => {
+      const w = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });
+      const s = w.s;
+      const e = s.eco;
+      e.amount[R.ammo] = 100;
+      const n = s.n;
+      const c0 = s.cellOf(e.hqX, e.hqY);
+      let c = c0;
+      while (!s.walkable[c]) c++;
+      send(w, {
+        playerId: 0,
+        type: 'PlaceUnit',
+        payload: {
+          unitType: 'infantry',
+          x: ((c % n) + 0.5) * s.cellM,
+          y: (Math.floor(c / n) + 0.5) * s.cellM,
+        },
+      });
+      let u = 0;
+      while (!s.units.pool.alive[u]) u++;
+      expect(w.unitCount).toBe(1);
+      expect(s.units.ammo[u]).toBe(UNITS.infantry.ammo);
+      expect(e.amount[R.ammo]).toBe(100);
+      s.units.ammo[u] = 0;
+      e.amount[R.ammo] = 50;
+      run(w, 40);
+      expect(s.units.ammo[u]).toBeGreaterThan(0);
+      expect((s.units.ammo[u] as number) + (e.amount[R.ammo] as number)).toBeCloseTo(50, 3);
+    },
+  );
 
-  it('perMin is running income minus running use; purchases, building and repurposing do not count', () => {
-    const w = missionWorld({ startResources: { money: 100_000, material: 5000, personnel: 30 } });
-    const s = w.s;
-    const e = s.eco;
-    assign(w, 30, 20, 10);
-    passes(w, 10);
-    const r0 = view(w).resources;
-    expect(r0.money.perMin).toBeGreaterThan(0);
-    expect(r0.personnel.perMin).toBeGreaterThan(0);
-    const n = s.n;
-    let c = s.cellOf(e.hqX, e.hqY);
-    while (!s.walkable[c]) c++;
-    const x = ((c % n) + 0.5) * s.cellM;
-    const y = (Math.floor(c / n) + 0.5) * s.cellM;
-    for (let k = 0; k < 10; k++)
-      send(w, { playerId: 0, type: 'PlaceUnit', payload: { unitType: 'infantry', x, y } });
-    repurpose(w, buildingIn(w, 'harbor'), 'scrapyard');
-    send(w, {
-      playerId: 0,
-      type: 'PlaceStructure',
-      payload: { kind: 'wall', points: [x, y + 20, x + 40, y + 20], rotation: 0 },
-    });
-    const spent = 100_000 - w.counters.budget;
-    expect(spent).toBeGreaterThan(3000);
-    passes(w, 1);
-    const r1 = view(w).resources;
-    expect(r1.money.perMin).toBeCloseTo(r0.money.perMin, -1);
-    expect(r1.material.perMin).toBeGreaterThanOrEqual(0);
-    // Refilling at the HQ is running use of the internal ammo buffer.
-    let u = 0;
-    while (!s.units.pool.alive[u]) u++;
-    s.units.ammo[u] = 0;
-    const a0 = e.amount[R.ammo] as number;
-    passes(w, 2);
-    expect(e.amount[R.ammo]).toBeLessThan(a0);
-    expect(e.flow[R.ammo]).toBeLessThan(0);
-  });
+  itNoBase(
+    'perMin is running income minus running use; purchases, building and repurposing do not count',
+    () => {
+      const w = missionWorld({ startResources: { money: 100_000, material: 5000, personnel: 30 } });
+      const s = w.s;
+      const e = s.eco;
+      assign(w, 30, 20, 10);
+      passes(w, 10);
+      const r0 = view(w).resources;
+      expect(r0.money.perMin).toBeGreaterThan(0);
+      expect(r0.personnel.perMin).toBeGreaterThan(0);
+      const n = s.n;
+      let c = s.cellOf(e.hqX, e.hqY);
+      while (!s.walkable[c]) c++;
+      const x = ((c % n) + 0.5) * s.cellM;
+      const y = (Math.floor(c / n) + 0.5) * s.cellM;
+      for (let k = 0; k < 10; k++)
+        send(w, { playerId: 0, type: 'PlaceUnit', payload: { unitType: 'infantry', x, y } });
+      repurpose(w, buildingIn(w, 'harbor'), 'scrapyard');
+      send(w, {
+        playerId: 0,
+        type: 'PlaceStructure',
+        payload: { kind: 'wall', points: [x, y + 20, x + 40, y + 20], rotation: 0 },
+      });
+      const spent = 100_000 - w.counters.budget;
+      expect(spent).toBeGreaterThan(3000);
+      passes(w, 1);
+      const r1 = view(w).resources;
+      expect(r1.money.perMin).toBeCloseTo(r0.money.perMin, -1);
+      expect(r1.material.perMin).toBeGreaterThanOrEqual(0);
+      // Refilling at the HQ is running use of the internal ammo buffer.
+      let u = 0;
+      while (!s.units.pool.alive[u]) u++;
+      s.units.ammo[u] = 0;
+      const a0 = e.amount[R.ammo] as number;
+      passes(w, 2);
+      expect(e.amount[R.ammo]).toBeLessThan(a0);
+      expect(e.flow[R.ammo]).toBeLessThan(0);
+    },
+  );
 });
 
 describe('economy: automatic supplies', () => {
@@ -326,32 +380,35 @@ describe('economy: automatic supplies', () => {
     return u;
   };
 
-  it('field resupply: in missions squads refill anywhere at fieldResupplyShare of the depot rate', () => {
-    const w = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });
-    const s = w.s;
-    const e = s.eco;
-    // Open ground far from the HQ (combat/test-fixtures OPEN).
-    send(w, { playerId: 0, type: 'PlaceUnit', payload: { unitType: 'infantry', x: 50, y: 50 } });
-    const u = firstUnit(w);
-    s.units.order[u] = -1;
-    s.units.pool.posX[u] = 50;
-    s.units.pool.posY[u] = 50;
-    s.units.pool.cell[u] = s.cellOf(50, 50);
-    s.units.moving[u] = 0;
-    expect(Math.hypot(e.hqX - 50, e.hqY - 50)).toBeGreaterThan(s.structures.depotRadius + 10);
-    s.units.ammo[u] = 0;
-    const a0 = e.amount[R.ammo] as number;
-    run(w, TICK_RATE);
-    const rate = UNITS.infantry.ammo * ECONOMY_M3.depotResupplyPerS;
-    expect(s.units.ammo[u]).toBeCloseTo(rate * SUPPLY.fieldResupplyShare, 3);
-    expect(a0 - (e.amount[R.ammo] as number)).toBeCloseTo(rate * SUPPLY.fieldResupplyShare, 3);
-    // Empty buffer: nothing to refill, the ammo coverage drops.
-    e.amount[R.ammo] = 0;
-    s.units.ammo[u] = 0;
-    passes(w, 2);
-    expect(s.units.ammo[u]).toBe(0);
-    expect(view(w).supply.ammo).toBe(0);
-  });
+  itNoBase(
+    'field resupply: in missions squads refill anywhere at fieldResupplyShare of the depot rate',
+    () => {
+      const w = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });
+      const s = w.s;
+      const e = s.eco;
+      // Open ground far from the HQ (combat/test-fixtures OPEN).
+      send(w, { playerId: 0, type: 'PlaceUnit', payload: { unitType: 'infantry', x: 50, y: 50 } });
+      const u = firstUnit(w);
+      s.units.order[u] = -1;
+      s.units.pool.posX[u] = 50;
+      s.units.pool.posY[u] = 50;
+      s.units.pool.cell[u] = s.cellOf(50, 50);
+      s.units.moving[u] = 0;
+      expect(Math.hypot(e.hqX - 50, e.hqY - 50)).toBeGreaterThan(s.structures.depotRadius + 10);
+      s.units.ammo[u] = 0;
+      const a0 = e.amount[R.ammo] as number;
+      run(w, TICK_RATE);
+      const rate = UNITS.infantry.ammo * ECONOMY_M3.depotResupplyPerS;
+      expect(s.units.ammo[u]).toBeCloseTo(rate * SUPPLY.fieldResupplyShare, 3);
+      expect(a0 - (e.amount[R.ammo] as number)).toBeCloseTo(rate * SUPPLY.fieldResupplyShare, 3);
+      // Empty buffer: nothing to refill, the ammo coverage drops.
+      e.amount[R.ammo] = 0;
+      s.units.ammo[u] = 0;
+      passes(w, 2);
+      expect(s.units.ammo[u]).toBe(0);
+      expect(view(w).supply.ammo).toBe(0);
+    },
+  );
 
   it('medics heal with medicine (medicinePerHp); without medicine they do not heal', () => {
     const w = missionWorld({ startResources: { money: 100_000, material: 400, personnel: 30 } });

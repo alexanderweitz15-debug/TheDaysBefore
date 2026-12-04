@@ -1,7 +1,9 @@
 // Pathogen families and special types (GDD 8, GDD 7 Umweltwege): one test per rule, fixed seeds.
+
 import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from '../../core/loop';
 import { TERRAIN } from '../../core/types/map';
+import { ZOMBIE_TYPES } from '../../core/types/zones';
 import { ENVIRONMENT, FAMILIES, SEWER } from '../../data/pathogens/families';
 import { REGIMENTS } from '../../data/regiments';
 import { ANIMALS, SPECIAL_TYPES } from '../../data/zombies/types';
@@ -386,17 +388,23 @@ describe('special types', () => {
     expect(risers(v)).toBe(vb);
   });
 
-  it('missions spawn infected animals with the outbreak', () => {
-    const w = missionWorld({ pathogen: 'parasitic', classicStart: true });
+  it('missions release infected animals releaseAfterS after the outbreak', () => {
+    // Viral: dogs, no sewer spawns that could add animals meanwhile.
+    const w = missionWorld({ pathogen: 'viral', classicStart: true });
     send(w, { playerId: 0, type: 'TriggerOutbreak', payload: {} as never });
-    run(w, 1);
     const s = w.s;
-    let animals = 0;
-    for (let i = 0; i < s.zombies.highWater; i++) {
-      const k = s.zombies.kind[i] as number;
-      if (s.zombies.alive[i] && (k === ZT_RAT || k === ZT_CROW)) animals++;
-    }
-    expect(animals).toBe(ANIMALS.perOutbreak);
+    const dog = ZOMBIE_TYPES.indexOf('dog');
+    const dogs = (): number => {
+      let n = 0;
+      for (let i = 0; i < s.zombies.highWater; i++) if (s.zombies.alive[i] && s.zombies.kind[i] === dog) n++;
+      return n;
+    };
+    run(w, 1);
+    expect(dogs()).toBe(0);
+    expect(s.outbreak.animalsAt).toBe(s.counters.outbreakTick + ANIMALS.releaseAfterS * TICK_RATE);
+    run(w, ANIMALS.releaseAfterS * TICK_RATE + 1);
+    expect(s.outbreak.animalsAt).toBe(-1);
+    expect(dogs()).toBe(ANIMALS.perOutbreak);
   });
 });
 

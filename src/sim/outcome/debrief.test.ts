@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TICK_RATE } from '../../core/loop';
 import { CAUSE_KEYS, MOMENT_KEYS } from '../../core/types/outcome';
 import { MORALE } from '../../data/economy/economy';
 import { CAUSES, DEBRIEF } from '../../data/scoring';
@@ -6,7 +7,7 @@ import { ANIMALS } from '../../data/zombies/types';
 import { pin, unitAt, zombieAt } from '../combat/test-fixtures';
 import { damageUnit } from '../combat/unit-damage';
 import { R } from '../economy/economy';
-import { missionWorld, run, send } from '../economy/test-fixtures';
+import { missionWorld, run, send, withoutBaseSupply } from '../economy/test-fixtures';
 import { ZT_COLOSSUS } from '../horde/zombie-traits';
 import { infectCivilian, killCivilian, removeCivilian } from '../infection/attack';
 import { SK, SS_DESTROYED } from '../structures/kinds';
@@ -42,8 +43,9 @@ describe('debrief: statistics', () => {
     expect(civ).toBeGreaterThan(0.9 * w.s.result.populationStart);
     let zFirst = 0;
     for (let i = 0; i < n; i++) zFirst += g.frames[i] as number;
-    // Only patient zero and the infected animals (GDD 8 type 18) at the first frame.
-    expect(zFirst).toBe(1 + ANIMALS.perOutbreak);
+    // Only patient zero at the first frame; the infected animals follow releaseAfterS later (GDD 8 type 18).
+    expect(ANIMALS.releaseAfterS * TICK_RATE).toBeGreaterThan(DEBRIEF.timelapseFrameTicks);
+    expect(zFirst).toBe(1);
     // The first chain of infections shows up in the infection heatmap.
     expect(Math.max(...g.infection)).toBe(255);
     const keys = d.moments.map((m) => m.key);
@@ -183,18 +185,34 @@ describe('debrief: why did I lose (GDD 15)', () => {
     expect(s.stats.lowMorale).toBeLessThan(MORALE.strikeBelow);
   });
 
-  it('moments: ammo out and first soldier lost', () => {
+  it('ammo out with the HQ base supply: squads draining the stock faster than the HQ delivers', () => {
     const w = missionWorld({ classicStart: true });
     const s = w.s;
     trigger(w);
     s.eco.amount[R.ammo] = 0;
-    run(w, 20);
-    const u = unitAt(w, 'infantry', s.eco.hqX + 20, s.eco.hqY);
-    damageUnit(s, u, 1e6, true);
+    for (let k = 0; k < 4; k++) {
+      const u = unitAt(w, 'mgTeam', s.eco.hqX + 6 + k, s.eco.hqY);
+      s.units.ammo[u] = 0;
+    }
+    run(w, 60);
     surrender(w);
-    const keys = (w.debrief()?.moments ?? []).map((m) => m.key);
-    expect(keys).toContain('ammoOut');
-    expect(keys).toContain('firstSoldierLost');
-    expect(w.debrief()?.causes.map((c) => c.key)).toContain('ammoOut');
+    expect((w.debrief()?.moments ?? []).map((m) => m.key)).toContain('ammoOut');
   });
+
+  // An empty stock needs the HQ base supply (M5d) off; with it, short deliveries count (recorder.ts).
+  it('moments: ammo out and first soldier lost', () =>
+    withoutBaseSupply(() => {
+      const w = missionWorld({ classicStart: true });
+      const s = w.s;
+      trigger(w);
+      s.eco.amount[R.ammo] = 0;
+      run(w, 20);
+      const u = unitAt(w, 'infantry', s.eco.hqX + 20, s.eco.hqY);
+      damageUnit(s, u, 1e6, true);
+      surrender(w);
+      const keys = (w.debrief()?.moments ?? []).map((m) => m.key);
+      expect(keys).toContain('ammoOut');
+      expect(keys).toContain('firstSoldierLost');
+      expect(w.debrief()?.causes.map((c) => c.key)).toContain('ammoOut');
+    }));
 });

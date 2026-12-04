@@ -4,6 +4,8 @@ import { DISTRICTS, type District } from '../../core/types/map';
 import type { ScenarioDef } from '../../core/types/mission';
 import { ECONOMY_RULES } from '../../data/economy/economy';
 import { CityWorld } from '../world';
+import { EB, NR } from './economy';
+import { EB_OUT } from './production';
 
 /** Small map with suburb, harbor, hospital and residential districts. */
 export const SEED = 31337;
@@ -54,3 +56,15 @@ export function buildingIn(w: CityWorld, district: District, skip = 0): number {
 export const view = (w: CityWorld) => w.mission();
 export const bview = (w: CityWorld, buildingId: number) =>
   w.mission().buildings.find((b) => b.buildingId === buildingId);
+
+/** Runs fn with the HQ base supply (M5d) switched off, to test the other supply rules in isolation. */
+export function withoutBaseSupply(fn: () => void): void {
+  const row = EB_OUT.subarray(EB.hq * NR, (EB.hq + 1) * NR);
+  const saved = row.slice();
+  row.fill(0);
+  try {
+    fn();
+  } finally {
+    row.set(saved);
+  }
+}
