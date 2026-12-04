@@ -43,3 +43,7 @@ Feuer bleibt bei bakteriell/parasitär wirksam, nur nicht bestes Mittel. Nanotec
 
 ## 2026-12-04 Parasitär: Konter-Ziel Pioniere statt Scharfschützen
 Scharfschützen sind gegen parasitäre Horden nicht als bester Konter zu balancieren. GDD 8 nennt für parasitär Feuer, Licht, Kanaldeckel versiegeln; Feuer ist schon der Pilz-Konter. Daher: Ziel parasitär = Pioniere. Neue Regel: Pionier-Regimenter versiegeln Kanaldeckel in ihrem Radius selbstständig (Kosten aus Daten). Gemessen in einem eigenen parasitären Szenario, in dem die Horde über die Kanalisation nachkommt.
+
+## 2026-12-04 Feuer wirkt auf alle (M7)
+Brennende Zellen schaden Zombies, Zivilisten und Soldaten (dps aus Daten); Leichen verbrennen. Wirtschaftsgebäude, die brennen, produzieren nicht; Ruinen verlieren die Umwidmung. Grund: GDD 5/8 nennen Feuer als Barriere und Konter; ohne Schaden wäre es nur Kulisse. Balance-Folgen werden mit dem Konter-Vergleich nachgemessen.
+- Nachtrag 2026-12-04 (Werte): Feuerschaden je Sekunde Zombie 0,75, Zivilist 20, Trupp-Mitglied 2; Brandtrupp immun (Schutzausrüstung); Garnisonen in Gebäuden ausgenommen. Zombie-Wert klein, weil Feuer sonst den Pilz-/Viral-Konter verdrängt; Feuer wirkt gegen Zombies vor allem als Barriere.
