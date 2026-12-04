@@ -14,20 +14,13 @@ import {
 
 const SEED = COUNTER_SEEDS[0];
 
-/** Open: snipers cannot reach the throughput of area weapons against a parasitic horde (decision pending). */
-const OPEN = new Set(['parasitic']);
-
 describe('counter comparison (fixed seed)', () => {
   for (const family of COUNTER_FAMILIES)
-    (OPEN.has(family) ? it.fails : it)(
-      `${family}: ${COUNTER_TARGET[family]} is the best counter by at least 10 %`,
-      () => {
-        const { sorted, margin } = rankCounters(COUNTER_MIXES.map((mix) => runCounter(family, mix, SEED)));
-        expect(sorted[0]?.mix).toBe(COUNTER_TARGET[family]);
-        expect(margin).toBeGreaterThanOrEqual(COUNTER_MIN_MARGIN);
-      },
-      300_000,
-    );
+    it(`${family}: ${COUNTER_TARGET[family]} is the best counter by at least 10 %`, () => {
+      const { sorted, margin } = rankCounters(COUNTER_MIXES.map((mix) => runCounter(family, mix, SEED)));
+      expect(sorted[0]?.mix).toBe(COUNTER_TARGET[family]);
+      expect(margin).toBeGreaterThanOrEqual(COUNTER_MIN_MARGIN);
+    }, 300_000);
 });
 
 describe('mutation under real fire (fixed seed)', () => {

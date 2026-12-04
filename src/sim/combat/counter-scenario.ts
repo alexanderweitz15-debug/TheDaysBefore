@@ -45,6 +45,7 @@ export const COUNTER_MIXES: readonly CounterMix[] = [
   'snipers',
   'mortars',
   'garrison',
+  'engineers',
   'mixed',
 ];
 /** Target counters (DECISIONS 2026-12-03 Konter-Ziele je Familie). */
@@ -52,7 +53,7 @@ export const COUNTER_TARGET: Record<CounterFamily, CounterMix> = {
   viral: 'machineGuns',
   bacterial: 'cbrn',
   fungal: 'flamers',
-  parasitic: 'snipers',
+  parasitic: 'engineers',
   chemical: 'mortars',
 };
 export const COUNTER_SEEDS = [101, 202] as const;
@@ -74,6 +75,18 @@ export const COUNTER_SCENARIO = {
   waves: 6,
   waveEveryS: 20,
   breachM: 20,
+  /**
+   * Sewer families (parasitic, DECISIONS 2026-12-04): the humans-type horde comes up through the open manholes within
+   * reachM of the post (split evenly; with all of them sealed it stays below), animals come overland. Waves start
+   * at firstWaveS. Every mix gets sealReserve money on top (only engineers use it, SealManhole cost); what is used
+   * counts as spent.
+   */
+  sewer: {
+    families: ['parasitic'] as readonly CounterFamily[],
+    reachM: 130,
+    firstWaveS: 120,
+    sealReserve: 600,
+  },
   /** Upper limit; runs end early once the horde or all humans are gone. */
   durationS: 600,
   weights: { left: 1, losses: 2, infected: 2, breakthroughs: 2 },
@@ -108,6 +121,7 @@ export function rankCounters(rows: readonly CounterResult[]): { sorted: CounterR
 }
 
 const typeIndex = (t: ZombieType): number => ZOMBIE_TYPES.indexOf(t);
+const ANIMAL_TYPES = new Set(Object.values(ANIMALS.mix).flatMap((m) => Object.keys(m)));
 
 /** Integer counts for `total` by weights (largest remainder, ties by order). */
 function apportion(weights: [ZombieType, number][], total: number): [ZombieType, number][] {
@@ -238,6 +252,10 @@ export function runCounter(
     spent += before - s.counters.budget;
   }
 
+  const viaSewer = C.sewer.families.includes(family);
+  if (viaSewer) s.counters.budget += C.sewer.sealReserve;
+  const budget0 = s.counters.budget;
+
   // Civilians behind the post.
   const civ = s.placeAround(s.civilians, s.civilianCells, 4, C.rear.x, C.rear.y, C.civilians);
   for (let k = 0; k < civ; k++) initCivilian(s, s.placed[k] as number);
@@ -245,14 +263,35 @@ export function runCounter(
 
   // Horde in waves, each with the full family composition.
   const horde = counterHorde(family);
+  const exits = new Int32Array(Math.max(1, s.sewer.count));
   const wave = (): void => {
+    // Sewer: open manholes within reach of the post.
+    let ne = 0;
+    if (viaSewer) {
+      const sw = s.map.sewer;
+      const r2 = C.sewer.reachM * C.sewer.reachM;
+      for (let m = 0; m < s.sewer.count; m++) {
+        const dx = (sw.x[m] as number) - C.post.x;
+        const dy = (sw.y[m] as number) - C.post.y;
+        if (s.sewer.open(m) && dx * dx + dy * dy <= r2) exits[ne++] = m;
+      }
+    }
     for (const [type, count] of horde) {
       const t = typeIndex(type);
+      const animal = ANIMAL_TYPES.has(type);
+      if (viaSewer && !animal && ne === 0) continue;
       const n = Math.round(count / C.waves);
       for (let k = 0; k < n; k++) {
         const a = layout.nextInt(0, ANGLE_UNITS);
         const r = Math.sqrt(layout.nextFloat()) * C.horde.spreadM;
-        spawnZombie(s, hx + cosU(a) * r, hy + sinU(a) * r, t);
+        let x = hx;
+        let y = hy;
+        if (viaSewer && !animal) {
+          const m = exits[k % ne] as number;
+          x = s.map.sewer.x[m] as number;
+          y = s.map.sewer.y[m] as number;
+        }
+        spawnZombie(s, x + cosU(a) * r, y + sinU(a) * r, t);
       }
     }
   };
@@ -265,10 +304,11 @@ export function runCounter(
   let breakthroughs = 0;
   const b2 = C.breachM * C.breachM;
   const squads = s.units.count;
-  const lastWave = (C.waves - 1) * C.waveEveryS * TICK_RATE;
+  const firstWave = viaSewer ? C.sewer.firstWaveS * TICK_RATE : 0;
+  const lastWave = firstWave + (C.waves - 1) * C.waveEveryS * TICK_RATE;
   const ticks = (opts.durationS ?? C.durationS) * TICK_RATE;
   for (let t = 0; t < ticks; t++) {
-    if (t % (C.waveEveryS * TICK_RATE) === 0 && t <= lastWave) wave();
+    if (t >= firstWave && (t - firstWave) % (C.waveEveryS * TICK_RATE) === 0 && t <= lastWave) wave();
     // Nothing left to decide: the horde is dead, or no human is left (mutation runs keep going for the evaluation).
     if (
       t > lastWave &&
@@ -297,6 +337,7 @@ export function runCounter(
       breakthroughs++;
     }
   }
+  spent += budget0 - s.counters.budget;
   const kills = s.counters.zombiesKilled - kills0;
   const losses = s.counters.soldiersLost - lost0;
   const infected = s.stats.infections + s.stats.soldierInfections - inf0;

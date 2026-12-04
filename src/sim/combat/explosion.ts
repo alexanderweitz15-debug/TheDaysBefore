@@ -90,7 +90,6 @@ export function explode(
 ): void {
   const fo = MORTAR.blastFalloff;
   const r2 = r * r;
-  const n = s.n;
   const cm = s.cellM;
   areaDamage(s, x, y, r, damage, o.dt, o.owner, o.cap ?? 0, o.mine === true);
   // Civilians (8 m hash, rebuilt every few ticks).

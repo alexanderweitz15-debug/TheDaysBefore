@@ -11,6 +11,11 @@ export interface RegimentSpec {
   garrison: boolean;
   /** Seek & destroy radius in meters around the post; 0 = whole city (ZAR: roaming officers). */
   huntRadiusM: number;
+  /**
+   * Engineers: seal open manholes within this radius of the post on their own (one squad walks there; cost and work
+   * as SealManhole: SEWER.sealCost, SEWER.sealS). Only while the outbreak uses the sewer.
+   */
+  sealRadiusM?: number;
 }
 
 const c = (money: number, material: number, personnel: number): Record<ResourceId, number> => ({
@@ -49,6 +54,7 @@ export const REGIMENTS: Record<RegimentTypeId, RegimentSpec> = {
     cost: [c(350, 40, 6), c(350, 40, 6), c(200, 30, 0), c(400, 50, 6)],
     garrison: true,
     huntRadiusM: 200,
+    sealRadiusM: 200,
   },
   police: {
     squads: [{ riotPolice: 1 }, { riotPolice: 2 }, { riotPolice: 3 }, { riotPolice: 4 }],

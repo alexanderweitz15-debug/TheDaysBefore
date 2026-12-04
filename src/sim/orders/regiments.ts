@@ -16,7 +16,7 @@ import { ORDER_LIMITS } from '../../data/orders';
 import { DISBAND_PERSONNEL_RETURN, REGIMENT_RULES, REGIMENTS } from '../../data/regiments';
 import { UNIT_TYPE_ORDER, UNITS } from '../../data/units/present';
 import { removeUnit } from '../combat/unit-damage';
-import { MV_PURSUIT, setGoal } from '../combat/unit-move';
+import { MV_ORDER, MV_PURSUIT, setGoal } from '../combat/unit-move';
 import {
   ST_AGGRESSIVE,
   ST_HOLD,
@@ -24,9 +24,11 @@ import {
   US_GARRISONED,
   US_POSTED,
   US_RETURNING,
+  UT_BUILD,
   UT_RANGE,
 } from '../combat/units';
 import { R } from '../economy/economy';
+import { sealManhole } from '../infection/sewer';
 import type { SimState } from '../state';
 import { leaveBuilding } from './garrison';
 import { buyUnit } from './order-system';
@@ -65,6 +67,9 @@ export class Regiments {
    *  prefer clusters nobody hunts, so the city is swept instead of one cluster chased by everyone. */
   readonly huntCell = new Int32Array(MAX).fill(-1);
   readonly huntAt = new Int32Array(MAX);
+  /** Engineers: manhole the regiment seals (-1 none) and the squad sent there (-1 none). */
+  readonly sealTarget = new Int32Array(MAX).fill(-1);
+  readonly sealUnit = new Int32Array(MAX).fill(-1);
   /** Per order slot: owning regiment, -1 none. */
   readonly orderOwner = new Int16Array(ORDER_LIMITS.maxOrders).fill(-1);
   /** Per unit slot: regiment, -1 none. */
@@ -96,6 +101,7 @@ export class Regiments {
     const r = this.regOf[u] as number;
     if (r < 0) return;
     this.killsBank[r] = (this.killsBank[r] as number) + (s.units.kills[u] as number);
+    if (this.sealUnit[r] === u) this.sealUnit[r] = -1;
     this.regOf[u] = -1;
     this.version++;
   }
@@ -117,6 +123,8 @@ export class Regiments {
       this.away,
       this.huntCell,
       this.huntAt,
+      this.sealTarget,
+      this.sealUnit,
       this.orderOwner,
       this.regOf,
       Int32Array.of(this.highWater, this.nextId),
@@ -234,6 +242,8 @@ export function placeRegiment(
   G.personnel[r] = e.active ? (cost.personnel ?? 0) : 0;
   G.killsBank[r] = 0;
   G.away[r] = 0;
+  G.sealTarget[r] = -1;
+  G.sealUnit[r] = -1;
   G.orderOwner[o] = r;
   G.highWater = Math.max(G.highWater, r + 1);
   O.building[o] = b;
@@ -468,6 +478,79 @@ function hunt(s: SimState, r: number, u: number, px: number, py: number, huntR: 
   setGoal(s, u, gx, gy, MV_PURSUIT);
 }
 
+/** Squad u leaves its post (and building) and moves freely. */
+function leavePost(s: SimState, u: number): void {
+  const U = s.units;
+  const O = s.orders;
+  const k = (U.order[u] as number) * O.slots + (U.post[u] as number);
+  if (O.slotUnit[k] === u) O.slotUnit[k] = -1;
+  U.order[u] = -1;
+  if ((U.garrison[u] as number) >= 0) leaveBuilding(s, u);
+  U.ostate[u] = US_FREE;
+  O.version++;
+  s.regiments.version++;
+}
+
+/** Manhole m is the seal target of a regiment other than r. */
+function sealTaken(s: SimState, r: number, m: number): boolean {
+  const G = s.regiments;
+  for (let q = 0; q < G.highWater; q++) if (q !== r && G.alive[q] && G.sealTarget[q] === m) return true;
+  return false;
+}
+
+/**
+ * Engineers seal manholes on their own (SealManhole logic: cost on start, work by engineers within
+ * SEWER.sealRadiusM): the nearest unsealed manhole within sealR of the post nobody else seals; one squad walks there
+ * and returns to its post once it is sealed.
+ */
+function autoSeal(s: SimState, r: number, px: number, py: number, sealR: number): void {
+  const G = s.regiments;
+  const sw = s.sewer;
+  const o = s.outbreak;
+  if (sw.count === 0 || !o.started || !o.spec.routes.includes('sewer')) return;
+  let m = G.sealTarget[r] as number;
+  if (m >= 0 && sw.sealState[m] === 2) {
+    G.sealTarget[r] = -1;
+    G.sealUnit[r] = -1;
+    G.version++;
+    m = -1;
+  }
+  if (m < 0) {
+    const xs = s.map.sewer.x;
+    const ys = s.map.sewer.y;
+    let best = sealR * sealR;
+    for (let k = 0; k < sw.count; k++) {
+      if (sw.sealState[k] === 2 || sealTaken(s, r, k)) continue;
+      const dx = (xs[k] as number) - px;
+      const dy = (ys[k] as number) - py;
+      const d = dx * dx + dy * dy;
+      if (d <= best) {
+        best = d;
+        m = k;
+      }
+    }
+    if (m < 0 || (sw.sealState[m] === 0 && !sealManhole(s, m))) return;
+    G.sealTarget[r] = m;
+    G.version++;
+  }
+  let u = G.sealUnit[r] as number;
+  const U = s.units;
+  const p = U.pool;
+  if (u < 0) {
+    for (let k = 0; k < p.highWater && u < 0; k++)
+      if (p.alive[k] && G.regOf[k] === r && UT_BUILD[p.kind[k] as number] && !U.broken[k]) u = k;
+    if (u < 0) return;
+    G.sealUnit[r] = u;
+    if ((U.order[u] as number) >= 0) leavePost(s, u);
+  }
+  const gx = s.map.sewer.x[m] as number;
+  const gy = s.map.sewer.y[m] as number;
+  const dx = (p.posX[u] as number) - gx;
+  const dy = (p.posY[u] as number) - gy;
+  const near = REGIMENT_RULES.closeInM;
+  if (dx * dx + dy * dy > near * near && U.moving[u] !== MV_ORDER) setGoal(s, u, gx, gy, MV_ORDER);
+}
+
 /** Zombies in the hunt area of regiment r. */
 function targets(s: SimState, r: number, huntR: number): number {
   const G = s.regiments;
@@ -481,15 +564,16 @@ export function updateRegiments(s: SimState, tick: number): void {
   if (G.highWater === 0) return;
   const U = s.units;
   const p = U.pool;
-  const O = s.orders;
   for (let r = 0; r < G.highWater; r++) {
     if (!G.alive[r] || (tick + r) % REGIMENT_RULES.huntCheckTicks !== 0) continue;
     const huntR = REGIMENTS[REG_TYPES[G.type[r] as number] as RegimentTypeId].huntRadiusM;
     const seek = G.mode[r] === RM_SEEK && targets(s, r, huntR) > 0;
     const px = G.postX[r] as number;
     const py = G.postY[r] as number;
+    const sealR = REGIMENTS[REG_TYPES[G.type[r] as number] as RegimentTypeId].sealRadiusM ?? 0;
+    if (sealR > 0 && !G.away[r]) autoSeal(s, r, px, py, sealR);
     for (let u = 0; u < p.highWater; u++) {
-      if (!p.alive[u] || G.regOf[u] !== r) continue;
+      if (!p.alive[u] || G.regOf[u] !== r || G.sealUnit[r] === u) continue;
       const armed = (UT_RANGE[p.kind[u] as number] as number) > 0;
       if (!seek || !armed || U.broken[u]) {
         // Back to the post: hunters, squads pushed out of their order (released, building lost).
@@ -501,14 +585,8 @@ export function updateRegiments(s: SimState, tick: number): void {
       }
       if ((U.order[u] as number) >= 0) {
         // Leave the post (and the building: it does not fire meanwhile).
-        const k = (U.order[u] as number) * O.slots + (U.post[u] as number);
-        if (O.slotUnit[k] === u) O.slotUnit[k] = -1;
-        U.order[u] = -1;
-        if ((U.garrison[u] as number) >= 0) leaveBuilding(s, u);
-        U.ostate[u] = US_FREE;
+        leavePost(s, u);
         U.stance[u] = ST_AGGRESSIVE;
-        O.version++;
-        G.version++;
       }
       hunt(s, r, u, px, py, huntR, tick);
     }

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TICK_RATE } from '../../core/loop';
 import { TERRAIN } from '../../core/types/map';
 import { ENVIRONMENT, FAMILIES, SEWER } from '../../data/pathogens/families';
+import { REGIMENTS } from '../../data/regiments';
 import { ANIMALS, SPECIAL_TYPES } from '../../data/zombies/types';
 import { burnArea, DT_INDEX, hitZombie } from '../combat/explosion';
 import { FX } from '../combat/fx';
@@ -484,6 +485,61 @@ describe('sewer', () => {
       run(w, 1);
     }
     expect(s.sewer.infected[m]).toBe(0);
+  });
+
+  it('engineer regiments seal manholes within their radius on their own (SealManhole cost and work)', () => {
+    const sealR = REGIMENTS.engineers.sealRadiusM ?? 0;
+    expect(sealR).toBeGreaterThan(0);
+    const setup = (family: string) => {
+      const w = emptyWorld();
+      const s = w.s;
+      const sw = s.map.sewer;
+      // Post on open ground half the radius east of a manhole away from the map edge.
+      let m = 0;
+      while (m < sw.manholeCount && ((sw.x[m] as number) < 50 || (sw.x[m] as number) > s.sizeM - sealR)) m++;
+      const px = (sw.x[m] as number) + sealR / 2;
+      const py = sw.y[m] as number;
+      outbreak(w, family, 2, 2);
+      killZombie(s, s.outbreak.pzSlot);
+      // No sewer spawns: this test is about the sealing.
+      s.sewer.infected.fill(0);
+      const b0 = s.counters.budget;
+      send(w, {
+        playerId: 0,
+        type: 'PlaceRegiment',
+        payload: { regimentType: 'engineers', target: { x: px, y: py }, mode: 'hold' },
+      });
+      return { w, s, px, py, spent: b0 - s.counters.budget };
+    };
+    const { w, s, px, py, spent } = setup('parasitic');
+    const sw = s.map.sewer;
+    const inside: number[] = [];
+    for (let k = 0; k < sw.manholeCount; k++)
+      if (Math.hypot((sw.x[k] as number) - px, (sw.y[k] as number) - py) <= sealR) inside.push(k);
+    expect(inside.length).toBeGreaterThan(0);
+    const b1 = s.counters.budget;
+    run(w, TICK_RATE * 2);
+    // The nearest one is paid at once (SealManhole cost) and in work.
+    expect(b1 - s.counters.budget).toBe(SEWER.sealCost.budget);
+    expect(inside.some((k) => s.sewer.sealState[k] === 1)).toBe(true);
+    // One squad walks from manhole to manhole.
+    run(w, TICK_RATE * 60 * 20);
+    for (const k of inside) expect(s.sewer.sealState[k]).toBe(2);
+    for (let k = 0; k < sw.manholeCount; k++) if (!inside.includes(k)) expect(s.sewer.sealState[k]).toBe(0);
+    expect(b1 - s.counters.budget).toBe(inside.length * SEWER.sealCost.budget);
+    // Done: the squad is back on its post.
+    run(w, TICK_RATE * 120);
+    const u = s.units.pool;
+    for (let k = 0; k < u.highWater; k++)
+      if (u.alive[k])
+        expect(Math.hypot((u.posX[k] as number) - px, (u.posY[k] as number) - py)).toBeLessThan(12);
+    expect(spent).toBeGreaterThan(0);
+    // Families without the sewer route: nothing is sealed, nothing paid.
+    const v = setup('viral');
+    const vb = v.s.counters.budget;
+    run(v.w, TICK_RATE * 60);
+    expect(v.s.counters.budget).toBe(vb);
+    for (let k = 0; k < sw.manholeCount; k++) expect(v.s.sewer.sealState[k]).toBe(0);
   });
 
   it('parasitic outbreaks spawn rats and larvae from infected manholes', () => {
