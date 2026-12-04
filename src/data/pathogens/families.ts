@@ -14,13 +14,21 @@ export interface FamilySpec {
   corpseRiseDelayS: number;
   /** Fungal: corpses become fruiting bodies instead of rising. */
   corpseBecomes: 'zombie' | 'fruitingBody' | 'none';
+  /**
+   * Chance that the corpse of a killed zombie rises again after corpseRiseDelayS (fungal: fruiting bodies grow from
+   * corpses, GDD 8). Burning the corpse (incendiary) prevents it. Default 0.
+   */
+  killedCorpseRiseChance?: number;
   routes: EnvironmentRoute[];
   /** Weights per zombie type for turning humans (GDD 8 Zusammensetzung der Horde). */
   turnWeights: Partial<Record<ZombieType, number>>;
   /** Eras where the family appears (GDD 8 table); checked by scenarios. */
   eras: ('ww' | 'coldWar' | 'present' | 'nearFuture')[];
-  /** Damage multipliers by damage type for all zombies of the family (counters, GDD 8 Konter). */
-  weakness: Partial<Record<'fire' | 'explosive' | 'gas' | 'electric' | 'heavyArms', number>>;
+  /**
+   * Damage multipliers by damage type for all zombies of the family (counters, GDD 8 Konter; > 1 weak, < 1 resistant).
+   * Balanced with the counter comparison (src/sim/combat/counter-scenario.ts, DECISIONS Konter-Ziele).
+   */
+  weakness: Partial<Record<'smallArms' | 'heavyArms' | 'explosive' | 'fire' | 'gas' | 'electric', number>>;
   /** Render/overlay color key in palette (GDD 5 Farblogik). */
   colorKey: PathogenFamily;
 }
@@ -36,7 +44,7 @@ export const FAMILIES: Record<Exclude<PathogenFamily, 'nanotech'>, FamilySpec> =
     routes: ['none'],
     turnWeights: VIRAL.turnWeights,
     eras: ['ww', 'coldWar', 'present', 'nearFuture'],
-    weakness: {},
+    weakness: { smallArms: 1.2, fire: 0.4, explosive: 0.35, gas: 0.4 },
     colorKey: 'viral',
   },
   bacterial: {
@@ -49,7 +57,7 @@ export const FAMILIES: Record<Exclude<PathogenFamily, 'nanotech'>, FamilySpec> =
     routes: ['water'],
     turnWeights: { walker: 0.7, bloater: 0.15, acidSpitter: 0.1, plagueHost: 0.05 },
     eras: ['ww', 'coldWar', 'present', 'nearFuture'],
-    weakness: { fire: 1.5 },
+    weakness: { gas: 6, fire: 1, explosive: 0.2, smallArms: 0.32, heavyArms: 0.4 },
     colorKey: 'bacterial',
   },
   fungal: {
@@ -59,10 +67,11 @@ export const FAMILIES: Record<Exclude<PathogenFamily, 'nanotech'>, FamilySpec> =
     corpseRiseChance: 0.5,
     corpseRiseDelayS: 180,
     corpseBecomes: 'fruitingBody',
+    killedCorpseRiseChance: 0.8,
     routes: ['spores'],
     turnWeights: { walker: 0.6, sporeCarrier: 0.3, myceliumGrower: 0.1 },
     eras: ['coldWar', 'present', 'nearFuture'],
-    weakness: { fire: 2 },
+    weakness: { fire: 3, explosive: 0.25, gas: 0.3 },
     colorKey: 'fungal',
   },
   parasitic: {
@@ -73,9 +82,9 @@ export const FAMILIES: Record<Exclude<PathogenFamily, 'nanotech'>, FamilySpec> =
     corpseRiseDelayS: 0,
     corpseBecomes: 'none',
     routes: ['animals', 'sewer'],
-    turnWeights: { host: 0.75, larvaSwarm: 0.2, puppeteer: 0.05 },
+    turnWeights: { host: 0.8, larvaSwarm: 0.08, puppeteer: 0.12 },
     eras: ['ww', 'coldWar', 'present', 'nearFuture'],
-    weakness: { fire: 1.5 },
+    weakness: { smallArms: 0.4, heavyArms: 1.5, explosive: 0.4, fire: 0.6, gas: 0.3 },
     colorKey: 'parasitic',
   },
   chemical: {
@@ -88,7 +97,7 @@ export const FAMILIES: Record<Exclude<PathogenFamily, 'nanotech'>, FamilySpec> =
     routes: ['gas'],
     turnWeights: { walker: 0.65, armorSkin: 0.25, gasWraith: 0.1 },
     eras: ['ww', 'coldWar'],
-    weakness: { explosive: 1.5 },
+    weakness: { explosive: 3.75, fire: 0.26, gas: 0.24, smallArms: 0.4, heavyArms: 0.4 },
     colorKey: 'chemical',
   },
 };

@@ -352,6 +352,39 @@ describe('special types', () => {
     expect(TYPE_SPEED[ZT_FRUITING_BODY]).toBe(0);
   });
 
+  it('killed fungal zombies leave corpses that grow fruiting bodies unless burned; others stay down', () => {
+    const risers = (w: CityWorld): number => {
+      const d = w.s.corpses;
+      let n = 0;
+      for (let k = 0; k < d.pool.highWater; k++) if (d.pool.alive[k] && (d.riseTick[k] as number) >= 0) n++;
+      return n;
+    };
+    const killMany = (w: CityWorld, type: number, n: number): void => {
+      for (let k = 0; k < n; k++) killZombie(w.s, zombieAt(w, CX + (k % 10), CY + Math.floor(k / 10), type));
+    };
+    const f = emptyWorld();
+    outbreak(f, 'fungal');
+    const before = risers(f);
+    killMany(f, ZT_WALKER, 200);
+    const chance = FAMILIES.fungal.killedCorpseRiseChance ?? 0;
+    expect(chance).toBeGreaterThan(0);
+    expect((risers(f) - before) / 200).toBeCloseTo(chance, 1);
+    const d = f.s.corpses;
+    for (let k = 0; k < d.pool.highWater; k++)
+      if (d.pool.alive[k] && (d.riseTick[k] as number) >= 0)
+        expect(d.riseTick[k]).toBe(f.s.tick + FAMILIES.fungal.corpseRiseDelayS * TICK_RATE);
+    burnArea(f.s, CX + 5, CY + 10, 20, 0, -1);
+    expect(risers(f)).toBe(before);
+    const fb = risers(f);
+    killMany(f, ZT_FRUITING_BODY, 20);
+    expect(risers(f)).toBe(fb);
+    const v = emptyWorld();
+    outbreak(v, 'viral');
+    const vb = risers(v);
+    killMany(v, ZT_WALKER, 50);
+    expect(risers(v)).toBe(vb);
+  });
+
   it('missions spawn infected animals with the outbreak', () => {
     const w = missionWorld({ pathogen: 'parasitic', classicStart: true });
     send(w, { playerId: 0, type: 'TriggerOutbreak', payload: {} as never });

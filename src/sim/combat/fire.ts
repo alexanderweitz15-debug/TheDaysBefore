@@ -10,6 +10,7 @@ import {
   UNIT_BEHAVIOUR,
   UNIT_ENGINE,
   UNIT_TYPE_ORDER,
+  UNITS,
 } from '../../data/units/present';
 import { R } from '../economy/economy';
 import { ZT_COLOSSUS, ZT_SCREAMER } from '../horde/zombie-traits';
@@ -18,7 +19,7 @@ import { atan2Angle, cosU, RAD_PER_UNIT, unitsFromRad } from '../math/trig';
 import { DT_EXPLOSIVE } from '../mutation/mutation';
 import { sightBonus } from '../orders/garrison';
 import type { SimState } from '../state';
-import { burnArea, DT_INDEX, explode, hitZombie } from './explosion';
+import { burnArea, DT_INDEX, explode, hitZombie, sprayArea } from './explosion';
 import { FX } from './fx';
 import { PT_SHELL, PT_TRACER } from './projectiles';
 import { aimMortar, findTarget } from './targeting';
@@ -27,6 +28,7 @@ import {
   FM_FREE,
   UT_AMMO,
   UT_AREA,
+  UT_AREA_CAP,
   UT_DAMAGE,
   UT_DAMAGE_TYPE,
   UT_HEAL,
@@ -35,6 +37,10 @@ import {
   UT_NOISE,
   UT_RANGE,
   UT_RATE,
+  UT_SIDE_DAMAGE,
+  UT_SIDE_DAMAGE_TYPE,
+  UT_SIDE_RANGE,
+  UT_SIDE_RATE,
   UT_SNIPER,
   UT_SPECIALS,
   UT_SUPPRESSION,
@@ -42,10 +48,17 @@ import {
 
 const DT = 1 / TICK_RATE;
 const UT_DT = Uint8Array.from(UT_DAMAGE_TYPE, (t) => DT_INDEX[t as DamageType]);
+const UT_SIDE_DT = Uint8Array.from(UT_SIDE_DAMAGE_TYPE, (t) => DT_INDEX[t as DamageType]);
 /** Direct-fire area weapons (incendiary): hits burn an area around the target. */
 const UT_BURN = Uint8Array.from(UT_DAMAGE_TYPE, (t, i) =>
   t === 'fire' && (UT_AREA[i] as number) > 0 && !UT_INDIRECT[i] ? 1 : 0,
 );
+/** Direct-fire area gas weapons (CBRN decontamination spray). */
+const UT_SPRAY = Uint8Array.from(UT_DAMAGE_TYPE, (t, i) =>
+  t === 'gas' && (UT_AREA[i] as number) > 0 && !UT_INDIRECT[i] ? 1 : 0,
+);
+/** Shells are mortar rounds: crowd shielding of the mortar. */
+const SHELL_CAP = UNITS.mortar.areaMaxTargets ?? 0;
 const UT_CLEAN = Uint8Array.from(UNIT_TYPE_ORDER, (t) => (t === 'cbrn' ? 1 : 0));
 const COS_CONE = cosU(unitsFromRad(UNIT_BEHAVIOUR.suppressionConeRad));
 const SUPPRESS_MARK_TICKS = Math.max(1, Math.floor(UNIT_BEHAVIOUR.suppressionTicks / 3));
@@ -109,6 +122,7 @@ function advanceProjectiles(s: SimState, tick: number): void {
       if (kind === PT_SHELL)
         explode(s, x, y, r, dmg, FX.explosion, {
           dt: DT_EXPLOSIVE,
+          cap: SHELL_CAP,
           owner,
           source: -1,
           structures: false,
@@ -221,8 +235,7 @@ export function fireUnits(s: SimState, tick: number): void {
     const t = p.kind[u] as number;
     if ((u + tick) % TICK_RATE === 0) perSecond(s, u);
     if (!p.alive[u]) continue;
-    const rate = UT_RATE[t] as number;
-    if (rate <= 0) continue;
+    if ((UT_RATE[t] as number) <= 0) continue;
     const x = posX[u] as number;
     const y = posY[u] as number;
     const indirect = UT_INDIRECT[t] === 1;
@@ -234,21 +247,35 @@ export function fireUnits(s: SimState, tick: number): void {
         U.rangeBonus[u] = sightBonus(s, u, x, y);
         aimMortar(s, u, tick);
       }
-    } else {
-      const range = (UT_RANGE[t] as number) + (U.rangeBonus[u] as number);
+    }
+    // Crews of indirect weapons defend themselves (close-defence weapon) when zombies come within its range.
+    const hasSide = indirect && (UT_SIDE_RATE[t] as number) > 0;
+    const baseRange = indirect ? (UT_SIDE_RANGE[t] as number) : (UT_RANGE[t] as number);
+    if (!indirect || hasSide) {
+      const range = baseRange + (U.rangeBonus[u] as number);
       let tg = target[u] as number;
       if (tg >= 0) {
         const dx = (z.posX[tg] as number) - x;
         const dy = (z.posY[tg] as number) - y;
-        if (!z.alive[tg] || dx * dx + dy * dy > range * range) tg = -1;
+        // Lost target (killed by another squad or out of range): search again now instead of idling until the scan.
+        if (!z.alive[tg] || dx * dx + dy * dy > range * range) {
+          tg = -1;
+          if (!indirect) U.nextScan[u] = tick;
+        }
       }
       const allowed = U.fireMode[u] === FM_FREE || U.attackOn[u] === 1;
+      // Crews scan on their own cadence (nextScan belongs to the main weapon).
+      const due = indirect
+        ? (tick + u) % UNIT_BEHAVIOUR.retargetEveryTicks === 0
+        : tick >= (U.nextScan[u] as number);
       if (!allowed) tg = -1;
-      else if (tick >= (U.nextScan[u] as number)) {
-        U.nextScan[u] = tick + UNIT_BEHAVIOUR.retargetEveryTicks;
-        U.rangeBonus[u] = sightBonus(s, u, x, y);
-        const r = (UT_RANGE[t] as number) + (U.rangeBonus[u] as number);
-        const specials = UT_SPECIALS[t] === 1;
+      else if (due) {
+        if (!indirect) {
+          U.nextScan[u] = tick + UNIT_BEHAVIOUR.retargetEveryTicks;
+          U.rangeBonus[u] = sightBonus(s, u, x, y);
+        }
+        const r = baseRange + (U.rangeBonus[u] as number);
+        const specials = !indirect && UT_SPECIALS[t] === 1;
         tg = -1;
         if (U.attackOn[u])
           tg = findTarget(
@@ -268,23 +295,31 @@ export function fireUnits(s: SimState, tick: number): void {
       }
       target[u] = tg;
     }
+    const side = hasSide && (target[u] as number) >= 0;
+    const direct = !indirect || side;
 
-    const hasAim = indirect ? U.aimOn[u] === 1 : (target[u] as number) >= 0;
+    const hasAim = direct ? (target[u] as number) >= 0 : U.aimOn[u] === 1;
+    const rate = side ? (UT_SIDE_RATE[t] as number) : (UT_RATE[t] as number);
     let acc = (U.fireAcc[u] as number) + rate * U.strength(u) * DT;
-    if (!hasAim || (U.ammo[u] as number) < 1) {
+    // Close-defence weapons need no ammo from the stock.
+    if (!hasAim || (!side && (U.ammo[u] as number) < 1)) {
       U.fireAcc[u] = Math.min(acc, 1);
       continue;
     }
-    let shots = Math.min(Math.floor(acc), UNIT_BEHAVIOUR.maxShotsPerTick, Math.floor(U.ammo[u] as number));
+    let shots = Math.min(
+      Math.floor(acc),
+      UNIT_BEHAVIOUR.maxShotsPerTick,
+      side ? UNIT_BEHAVIOUR.maxShotsPerTick : Math.floor(U.ammo[u] as number),
+    );
     acc -= shots;
     U.fireAcc[u] = acc;
     if (shots <= 0) continue;
-    U.ammo[u] = (U.ammo[u] as number) - shots;
+    if (!side) U.ammo[u] = (U.ammo[u] as number) - shots;
     U.lastShot[u] = tick;
-    const dmg = UT_DAMAGE[t] as number;
+    const dmg = side ? (UT_SIDE_DAMAGE[t] as number) : (UT_DAMAGE[t] as number);
     let tx = 0;
     let ty = 0;
-    if (indirect) {
+    if (!direct) {
       tx = U.aimX[u] as number;
       ty = U.aimY[u] as number;
       const d = Math.sqrt((tx - x) * (tx - x) + (ty - y) * (ty - y));
@@ -304,25 +339,29 @@ export function fireUnits(s: SimState, tick: number): void {
       const dx = tx - x;
       const dy = ty - y;
       const d = Math.sqrt(dx * dx + dy * dy);
-      const range = (UT_RANGE[t] as number) + (U.rangeBonus[u] as number);
+      const range = baseRange + (U.rangeBonus[u] as number);
       const base = UNIT_BEHAVIOUR.hitChanceAtMaxRange;
       let chance = base + (1 - base) * (1 - Math.min(1, d / range));
       chance *= 1 + UNIT_BEHAVIOUR.rankBonus * (U.rank[u] as number);
       if (p.velX[u] !== 0 || p.velY[u] !== 0) chance *= UNIT_BEHAVIOUR.movingAccuracyFactor;
       if (t === UT_SNIPER && (U.rangeBonus[u] as number) > 0) chance += UNIT_BEHAVIOUR.towerSniperHitBonus;
       chance = Math.min(chance, UNIT_BEHAVIOUR.maxHitChance);
+      const burn = !side && UT_BURN[t] === 1;
+      const spray = !side && UT_SPRAY[t] === 1;
+      const dt = side ? (UT_SIDE_DT[t] as number) : (UT_DT[t] as number);
       let hit = false;
       for (; shots > 0; shots--) {
         if (rng.nextFloat() >= chance) continue;
         hit = true;
-        if (UT_BURN[t]) {
-          burnArea(s, tx, ty, UT_AREA[t] as number, dmg, u);
+        if (burn || spray) {
+          if (burn) burnArea(s, tx, ty, UT_AREA[t] as number, dmg, u, UT_AREA_CAP[t] as number);
+          else sprayArea(s, tx, ty, UT_AREA[t] as number, dmg, u, UT_AREA_CAP[t] as number);
           if (!z.alive[tg]) {
             target[u] = -1;
             U.nextScan[u] = tick + 1;
             break;
           }
-        } else if (hitZombie(s, tg, dmg, UT_DT[t] as number, u)) {
+        } else if (hitZombie(s, tg, dmg, dt, u)) {
           target[u] = -1;
           U.nextScan[u] = tick + 1;
           break;
@@ -332,7 +371,11 @@ export function fireUnits(s: SimState, tick: number): void {
       const my = hit ? ty : ty + (rng.nextFloat() - 0.5) * 4;
       P.launch(PT_TRACER, x, y, mx, my, tick, tick + UNIT_ENGINE.tracerTicks, 0, 0, u);
       s.fx.push(FX.impact, mx, my, 0);
-      if ((UT_SUPPRESSION[t] as number) > 0 && tick - (U.suppressAt[u] as number) >= SUPPRESS_MARK_TICKS) {
+      if (
+        !side &&
+        (UT_SUPPRESSION[t] as number) > 0 &&
+        tick - (U.suppressAt[u] as number) >= SUPPRESS_MARK_TICKS
+      ) {
         U.suppressAt[u] = tick;
         markSuppression(s, x, y, tx, ty, range, tick);
       }

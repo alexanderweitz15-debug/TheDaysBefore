@@ -39,8 +39,15 @@ export const UT_RANGE = table((s) => s.rangeM);
 export const UT_MIN_RANGE = table((s) => s.minRangeM);
 export const UT_DAMAGE = table((s) => s.hitDamage);
 export const UT_AREA = table((s) => s.areaRadiusM);
+/** Crowd shielding cap of area weapons (0 = none). */
+export const UT_AREA_CAP = table((s) => s.areaMaxTargets ?? 0);
 /** Shots per second at full strength. */
 export const UT_RATE = table((s) => (s.hitDamage > 0 ? s.dps / s.hitDamage : 0));
+/** Close-defence weapons of crews (indirect fire): range, rate, damage per hit, damage type. */
+export const UT_SIDE_RANGE = table((s) => s.sidearm?.rangeM ?? 0);
+export const UT_SIDE_RATE = table((s) => (s.sidearm ? s.sidearm.dps / s.sidearm.hitDamage : 0));
+export const UT_SIDE_DAMAGE = table((s) => s.sidearm?.hitDamage ?? 0);
+export const UT_SIDE_DAMAGE_TYPE: readonly string[] = specs.map((s) => s.sidearm?.damageType ?? 'smallArms');
 export const UT_SPEED = table((s) => s.speedMps);
 export const UT_AMMO = table((s) => s.ammo);
 export const UT_NOISE = table((s) => s.shotNoise);

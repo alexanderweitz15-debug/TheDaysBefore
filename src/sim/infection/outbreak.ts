@@ -153,6 +153,14 @@ export class Outbreak {
     return rng.nextFloat() < f.corpseRiseChance ? tick + f.corpseRiseDelayS * TICK_RATE : -1;
   }
 
+  /** Rise tick for the corpse of a killed zombie (fungal fruiting bodies), or -1. Draws only if the family allows it. */
+  killedRiseTick(rng: Rng, tick: number): number {
+    const f = this.spec;
+    const c = f.killedCorpseRiseChance ?? 0;
+    if (c <= 0) return -1;
+    return rng.nextFloat() < c ? tick + f.corpseRiseDelayS * TICK_RATE : -1;
+  }
+
   hashValues(): number[] {
     return [this.startTick, this.familyIndex, this.pzSlot, this.slowUntil];
   }

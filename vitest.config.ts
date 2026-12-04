@@ -8,6 +8,7 @@ const SLOW = [
   'tests/m3-acceptance.test.ts',
   'tests/determinism.test.ts',
   'tests/m5-acceptance.test.ts',
+  'src/sim/combat/counters.test.ts',
 ];
 
 export default defineConfig({

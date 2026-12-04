@@ -20,12 +20,10 @@ function familySetup(s: SimState, x: number, y: number): void {
   o.x = x;
   o.y = y;
   const f = o.spec;
-  if (o.familyIndex !== FAMILY_VIRAL) {
-    s.markExtended();
-    for (let dt = 0; dt < DAMAGE_TYPES.length; dt++) {
-      const w = (f.weakness as Partial<Record<string, number>>)[DAMAGE_TYPES[dt] as string];
-      if (w !== undefined) s.dmgFactor[dt] = (s.dmgFactor[dt] as number) * w;
-    }
+  if (o.familyIndex !== FAMILY_VIRAL) s.markExtended();
+  for (let dt = 0; dt < DAMAGE_TYPES.length; dt++) {
+    const w = (f.weakness as Partial<Record<string, number>>)[DAMAGE_TYPES[dt] as string];
+    if (w !== undefined) s.dmgFactor[dt] = (s.dmgFactor[dt] as number) * w;
   }
   if (f.routes.includes('gas')) {
     s.hazards.leakUntil = s.tick + ENVIRONMENT.chemicalLeak.durationS * TICK_RATE;

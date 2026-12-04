@@ -47,6 +47,8 @@ export const SPECIAL_TYPES: Partial<Record<ZombieType, SpecialTypeSpec>> = {
     hp: 140,
     armor: 0.1,
     noiseWeight: 0.2,
+    // Spongy fungal tissue: bullets pass through (counter balance, flamers best against fungal).
+    smallArmsArmor: 0.6,
     sporeIntervalS: 8,
     sporeRadiusM: 10,
     thermalCold: true,
@@ -56,6 +58,7 @@ export const SPECIAL_TYPES: Partial<Record<ZombieType, SpecialTypeSpec>> = {
     speedMps: 0.6,
     hp: 300,
     armor: 0.2,
+    smallArmsArmor: 0.6,
     nestAfterS: 30,
     myceliumSlow: 0.5,
     thermalCold: true,
@@ -104,6 +107,8 @@ export const SPECIAL_BEHAVIOUR = {
   maxCorrosion: 0.6,
   /** Puppeteer: flees from squads within sight; walls under its aura take this pressure factor (weak points). */
   puppeteerWeakPointFactor: 1.5,
+  /** Special types snipers do not prefer (a precision shot kills only one larva of a swarm). */
+  sniperSkips: ['larvaSwarm'],
   /** Types that drop a pathogen sample on death (GDD 6: special zombies, collected by medics). */
   sampleTypes: [
     'screamer',

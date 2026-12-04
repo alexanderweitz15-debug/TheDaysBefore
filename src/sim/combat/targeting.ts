@@ -8,7 +8,7 @@ import { MUT_SWARM_SENSE } from '../mutation/mutation';
 import type { SimState } from '../state';
 import { SK, SS_DONE } from '../structures/kinds';
 import { lineClear } from './line';
-import { FM_FREE, UT_MIN_RANGE, UT_RANGE } from './units';
+import { FM_FREE, UT_INDIRECT, UT_MIN_RANGE, UT_RANGE } from './units';
 
 /** Squared-distance penalty that ranks every walker behind every special type (sniper preference). */
 const SPECIAL_PENALTY = 1e9;
@@ -126,7 +126,10 @@ function markDisc(s: SimState, x: number, y: number, r: number, tick: number): v
   }
 }
 
-/** Marks density cells within spotRadiusM of any own squad (+ tower bonus) or finished watchtower. */
+/**
+ * Marks density cells within spotRadiusM of any own squad (mortar crews: crewSpotRadiusM, own observer; + tower bonus)
+ * or finished watchtower.
+ */
 function spot(s: SimState, tick: number): void {
   const sc = s.combat;
   if (sc.spottedTick === tick) return;
@@ -138,7 +141,9 @@ function spot(s: SimState, tick: number): void {
         s,
         p.posX[u] as number,
         p.posY[u] as number,
-        MORTAR.spotRadiusM * s.research.spotFactor + (s.units.rangeBonus[u] as number),
+        (UT_INDIRECT[p.kind[u] as number] ? MORTAR.crewSpotRadiusM : MORTAR.spotRadiusM) *
+          s.research.spotFactor +
+          (s.units.rangeBonus[u] as number),
         tick,
       );
   const S = s.structures;

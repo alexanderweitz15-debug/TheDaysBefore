@@ -69,6 +69,8 @@ export class DebriefRecorder {
   readonly mSeen = new Uint8Array(MOMENT_KEYS.length);
   // Facts for the defeat analysis (tick -1 = never).
   infections = 0;
+  /** Soldiers infected (bites, parasite jumps, environment). */
+  soldierInfections = 0;
   shelterInfections = 0;
   shelterInfectionTick = -1;
   wallTick = -1;

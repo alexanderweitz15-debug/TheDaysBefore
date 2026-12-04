@@ -47,6 +47,10 @@ export interface UnitSpec {
   moraleLossFactor: number;
   /** Only raised by the sim (militia from conscripts), refused by PlaceUnit. */
   notPlaceable: boolean;
+  /** Crowd shielding for area weapons: more zombies in the radius than this share the damage (0 = none). */
+  areaMaxTargets?: number;
+  /** Close-defence weapons of a crew (indirect fire) against zombies within rangeM; the main weapon pauses. */
+  sidearm?: { rangeM: number; dps: number; hitDamage: number; damageType: DamageType };
 }
 
 /** Stable order: the snapshot units section uses the index into this list as kind. */
@@ -110,7 +114,7 @@ export const UNITS: Record<UnitTypeId, UnitSpec> = {
     size: 2,
     hpPerMember: 90,
     rangeM: 150,
-    dps: 40,
+    dps: 80,
     damageType: 'heavyArms',
     hitDamage: 200,
     cost: 400,
@@ -127,12 +131,15 @@ export const UNITS: Record<UnitTypeId, UnitSpec> = {
     minRangeM: 60,
     dps: 150,
     areaRadiusM: 8,
+    areaMaxTargets: 10,
     damageType: 'explosive',
     hitDamage: 150,
     cost: 600,
     speedMps: 1.0,
     ammo: 80,
     shotNoise: 70,
+    // Assumption: rifle grenades for close defence (GDD 9 lists only the mortar), single target.
+    sidearm: { rangeM: 30, dps: 45, hitDamage: 15, damageType: 'explosive' },
   },
   engineers: {
     ...base,
@@ -184,6 +191,7 @@ export const UNITS: Record<UnitTypeId, UnitSpec> = {
     rangeM: 15,
     dps: 200,
     areaRadiusM: 4,
+    areaMaxTargets: 4,
     damageType: 'fire',
     hitDamage: 60,
     cost: 500,
@@ -191,19 +199,22 @@ export const UNITS: Record<UnitTypeId, UnitSpec> = {
     ammo: 120,
     shotNoise: 20,
   },
-  // GDD 9: ABC-Abwehr 4 / 100 / 10 m / keiner / 400; removes spores and toxins, runs checkpoints.
+  // GDD 9: ABC-Abwehr 4 / 100 / 10 m / keiner / 400; removes spores and toxins, runs checkpoints. Deviation: a
+  // decontamination spray (gas, area) that hurts zombies by family weakness (GDD 8 bakteriell: Dekontamination).
   cbrn: {
     ...base,
     size: 4,
     hpPerMember: 100,
-    rangeM: 10,
-    dps: 0,
+    rangeM: 18,
+    dps: 60,
+    areaRadiusM: 3,
+    areaMaxTargets: 4,
     damageType: 'gas',
-    hitDamage: 0,
+    hitDamage: 30,
     cost: 400,
     speedMps: 1.4,
-    ammo: 0,
-    shotNoise: 0,
+    ammo: 400,
+    shotNoise: 10,
   },
   // GDD 9: Miliz 10 x 80 HP, 30 m, 30 dps, 80 + 10 conscripts, morale-sensitive. Raised from conscripts, not bought.
   militia: {
@@ -291,6 +302,8 @@ export const MORTAR = {
   retargetEveryTicks: 20,
   /** A cell counts as spotted within this radius of any own unit (GDD 9: needs sight or observer). */
   spotRadiusM: 60,
+  /** Mortar crews bring their own observer (GDD 9: Sicht oder Beobachter): they spot this far themselves. */
+  crewSpotRadiusM: 70,
   /** AttackArea on a point no own squad or watchtower sees: scatter times this (observers and radio in M8). */
   unspottedScatterFactor: 3,
   /** Auto fire never targets cells this close to own units. */
@@ -346,6 +359,8 @@ export const UNIT_ENVIRONMENT = {
   /** CBRN squads remove spores, gas and contaminated ground within cleanRadiusM (levels per second). */
   cbrnCleanRadiusM: 12,
   cbrnCleanPerS: 80,
+  /** Decontamination spray: hazard levels removed in the spray area per hit. */
+  cbrnSprayClear: 255,
   /** CBRN squads near the waterworks decontaminate the water. */
   cbrnWaterRadiusM: 40,
   cbrnWaterCleanPerS: 0.03,

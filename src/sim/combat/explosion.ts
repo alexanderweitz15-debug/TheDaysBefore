@@ -3,11 +3,18 @@
 
 import { DAMAGE_TYPES } from '../../core/types/research';
 import { ENVIRONMENT } from '../../data/pathogens/families';
-import { ARMOR_PENETRATION, MORTAR, UNIT_BEHAVIOUR } from '../../data/units/present';
-import { killZombie, TYPE_ARMOR, TYPE_HIT_CAP, TYPE_SMALL_ARMS_ARMOR } from '../horde/zombie-traits';
+import { ARMOR_PENETRATION, MORTAR, UNIT_BEHAVIOUR, UNIT_ENVIRONMENT } from '../../data/units/present';
+import {
+  killZombie,
+  TF_GAS_IMMUNE,
+  TYPE_ARMOR,
+  TYPE_FLAGS,
+  TYPE_HIT_CAP,
+  TYPE_SMALL_ARMS_ARMOR,
+} from '../horde/zombie-traits';
 import { killCivilian } from '../infection/attack';
-import { HZ_GROUND, HZ_MYCELIUM, HZ_SPORES } from '../infection/hazards';
-import { DT_FIRE, DT_SMALL_ARMS, MUT_TAKEN, NDT } from '../mutation/mutation';
+import { HZ_GAS, HZ_GROUND, HZ_MYCELIUM, HZ_SPORES } from '../infection/hazards';
+import { DT_FIRE, DT_GAS, DT_SMALL_ARMS, MUT_TAKEN, NDT } from '../mutation/mutation';
 import { GRID_COLLATERAL } from '../outcome/recorder';
 import type { SimState } from '../state';
 import { FX } from './fx';
@@ -23,7 +30,8 @@ export const DT_INDEX = Object.fromEntries(DAMAGE_TYPES.map((t, i) => [t, i])) a
 
 /**
  * Damage to zombie j of damage type `dt` (DAMAGE_TYPES index) after armor, family weakness and mutations; single
- * hits on a larva swarm kill at most one larva. Kills credit unit `owner` (-1 none). Returns true if it died.
+ * hits on a larva swarm kill at most one larva; gas-immune types (gas wraith) take no gas damage. Kills credit unit
+ * `owner` (-1 none). Returns true if it died.
  */
 export function hitZombie(
   s: SimState,
@@ -36,6 +44,7 @@ export function hitZombie(
 ): boolean {
   const z = s.zombies;
   const k = z.kind[j] as number;
+  if (dt === DT_GAS && (TYPE_FLAGS[k] as number) & TF_GAS_IMMUNE) return false;
   let d = damage * (s.dmgFactor[dt] as number) * (MUT_TAKEN[(s.zt.mut[j] as number) * NDT + dt] as number);
   const cap = TYPE_HIT_CAP[k] as number;
   if (cap > 0 && !area && d > cap) d = cap;
@@ -66,6 +75,8 @@ export interface BlastOptions {
   source: number;
   /** Destroy structures in the radius (charges). */
   structures: boolean;
+  /** Crowd shielding: with more zombies in the radius than this, each takes damage x cap / count (0 = no cap). */
+  cap?: number;
 }
 
 export function explode(
@@ -81,28 +92,7 @@ export function explode(
   const r2 = r * r;
   const n = s.n;
   const cm = s.cellM;
-  // Zombies: bucket cells around the disc (one cell margin for movement since the buckets were built).
-  const zb = s.zombieBuckets;
-  const z = s.zombies;
-  const x0 = Math.max(0, Math.floor((x - r) / cm) - 1);
-  const x1 = Math.min(n - 1, Math.floor((x + r) / cm) + 1);
-  const y0 = Math.max(0, Math.floor((y - r) / cm) - 1);
-  const y1 = Math.min(n - 1, Math.floor((y + r) / cm) + 1);
-  for (let gy = y0; gy <= y1; gy++) {
-    for (let gx = x0; gx <= x1; gx++) {
-      const c = gy * n + gx;
-      const end = zb.start[c + 1] as number;
-      for (let k = zb.start[c] as number; k < end; k++) {
-        const j = zb.items[k] as number;
-        if (!z.alive[j]) continue;
-        const dx = (z.posX[j] as number) - x;
-        const dy = (z.posY[j] as number) - y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > r2) continue;
-        hitZombie(s, j, damage * (1 - (fo * Math.sqrt(d2)) / r), o.dt, o.owner, true, o.mine === true);
-      }
-    }
-  }
+  areaDamage(s, x, y, r, damage, o.dt, o.owner, o.cap ?? 0, o.mine === true);
   // Civilians (8 m hash, rebuilt every few ticks).
   const h = s.civilianHash;
   const cv = s.civilians;
@@ -156,19 +146,48 @@ export function explode(
 }
 
 /**
- * Incendiary hit (GDD 9 Brandmunition): fire damage with blast falloff to zombies within r, burns corpses (they do not
- * rise) and removes spores, mycelium and contaminated ground in the area.
+ * Zombies within r of (x, y) take `damage` of type dt with blast falloff (full at the point of impact). Crowd
+ * shielding: with more than `cap` zombies in the radius (cap > 0) each takes damage x cap / count.
  */
-export function burnArea(s: SimState, x: number, y: number, r: number, damage: number, owner: number): void {
+function areaDamage(
+  s: SimState,
+  x: number,
+  y: number,
+  r: number,
+  damage: number,
+  dt: number,
+  owner: number,
+  cap: number,
+  mine = false,
+): void {
   const r2 = r * r;
   const n = s.n;
   const cm = s.cellM;
   const zb = s.zombieBuckets;
   const z = s.zombies;
+  // One cell margin for movement since the buckets were built.
   const x0 = Math.max(0, Math.floor((x - r) / cm) - 1);
   const x1 = Math.min(n - 1, Math.floor((x + r) / cm) + 1);
   const y0 = Math.max(0, Math.floor((y - r) / cm) - 1);
   const y1 = Math.min(n - 1, Math.floor((y + r) / cm) + 1);
+  let share = 1;
+  if (cap > 0) {
+    let count = 0;
+    for (let gy = y0; gy <= y1; gy++) {
+      for (let gx = x0; gx <= x1; gx++) {
+        const c = gy * n + gx;
+        const end = zb.start[c + 1] as number;
+        for (let k = zb.start[c] as number; k < end; k++) {
+          const j = zb.items[k] as number;
+          if (!z.alive[j]) continue;
+          const dx = (z.posX[j] as number) - x;
+          const dy = (z.posY[j] as number) - y;
+          if (dx * dx + dy * dy <= r2) count++;
+        }
+      }
+    }
+    if (count > cap) share = cap / count;
+  }
   for (let gy = y0; gy <= y1; gy++) {
     for (let gx = x0; gx <= x1; gx++) {
       const c = gy * n + gx;
@@ -180,11 +199,28 @@ export function burnArea(s: SimState, x: number, y: number, r: number, damage: n
         const dy = (z.posY[j] as number) - y;
         const d2 = dx * dx + dy * dy;
         if (d2 > r2) continue;
-        // Same falloff as blasts: full damage at the point of impact.
-        hitZombie(s, j, damage * (1 - (MORTAR.blastFalloff * Math.sqrt(d2)) / r), DT_FIRE, owner, true);
+        const d = damage * share * (1 - (MORTAR.blastFalloff * Math.sqrt(d2)) / r);
+        hitZombie(s, j, d, dt, owner, true, mine);
       }
     }
   }
+}
+
+/**
+ * Incendiary hit (GDD 9 Brandmunition): fire damage with blast falloff to zombies within r, burns corpses (they do not
+ * rise) and removes spores, mycelium and contaminated ground in the area.
+ */
+export function burnArea(
+  s: SimState,
+  x: number,
+  y: number,
+  r: number,
+  damage: number,
+  owner: number,
+  cap = 0,
+): void {
+  areaDamage(s, x, y, r, damage, DT_FIRE, owner, cap);
+  const r2 = r * r;
   const p = s.corpses.pool;
   if (p.count > 0) {
     for (let k = 0; k < p.highWater; k++) {
@@ -198,3 +234,22 @@ export function burnArea(s: SimState, x: number, y: number, r: number, damage: n
   s.fx.push(FX.fire, x, y, r);
 }
 const BURN_LAYERS = (1 << HZ_SPORES) | (1 << HZ_MYCELIUM) | (1 << HZ_GROUND);
+
+/**
+ * CBRN decontamination spray (GDD 8 bakteriell: Dekontamination; GDD 9 ABC-Abwehr): gas/chemical damage with blast
+ * falloff to zombies within r (family weakness decides how much it hurts) and removes spores, gas and contaminated
+ * ground in the area.
+ */
+export function sprayArea(
+  s: SimState,
+  x: number,
+  y: number,
+  r: number,
+  damage: number,
+  owner: number,
+  cap = 0,
+): void {
+  areaDamage(s, x, y, r, damage, DT_GAS, owner, cap);
+  s.hazards.clear(SPRAY_LAYERS, x, y, r, UNIT_ENVIRONMENT.cbrnSprayClear);
+}
+const SPRAY_LAYERS = (1 << HZ_SPORES) | (1 << HZ_GAS) | (1 << HZ_GROUND);

@@ -99,6 +99,7 @@ export function infectMember(s: SimState, u: number): void {
   if (k >= (U.members[u] as number)) return;
   U.infTurn[u * U.maxSize + k] = s.tick + s.outbreak.incubationTicks(s.rng);
   s.result.lastHarm = s.tick;
+  s.stats.soldierInfections++;
   U.infCount[u] = k + 1;
 }
 

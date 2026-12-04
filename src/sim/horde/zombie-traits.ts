@@ -55,9 +55,16 @@ export const TYPE_SMALL_ARMS_ARMOR = table((s) => s.smallArmsArmor ?? 0);
 export const TYPE_RANGED = table((s) => s.rangedM ?? 0);
 /** Max damage of a single (non-area) hit: one larva of a swarm; 0 = uncapped. */
 export const TYPE_HIT_CAP = table((s) => (s.swarmSize ? s.hp / s.swarmSize : 0));
-/** Special types: snipers prefer them; base types are walkers, hosts and animals. */
+/** Special types: snipers prefer them; base types are walkers, hosts, animals and SPECIAL_BEHAVIOUR.sniperSkips. */
 export const TYPE_SPECIAL = Uint8Array.from(ZOMBIE_TYPES, (t) =>
-  t === 'walker' || t === 'host' || t === 'rat' || t === 'dog' || t === 'crow' ? 0 : 1,
+  t === 'walker' ||
+  t === 'host' ||
+  t === 'rat' ||
+  t === 'dog' ||
+  t === 'crow' ||
+  (SPECIAL_BEHAVIOUR.sniperSkips as readonly string[]).includes(t)
+    ? 0
+    : 1,
 );
 /** Drops a pathogen sample on death (missions). */
 export const TYPE_SAMPLE = Uint8Array.from(ZOMBIE_TYPES, (t) =>
@@ -158,14 +165,16 @@ export function initZombie(s: SimState, i: number, type: number): void {
     s.stats.moment('firstColossus', s.tick, s.zombies.posX[i] as number, s.zombies.posY[i] as number);
 }
 
-/** Removes a zombie (combat from M3 on, tests now). Leaves a corpse that does not rise. */
+/** Removes a zombie. Leaves a corpse; it rises only where the family says so (fungal), never for fruiting bodies. */
 export function killZombie(s: SimState, i: number): void {
   const z = s.zombies;
   if (!z.alive[i]) return;
   onDeathSpecial(s, i, z.kind[i] as number);
   const c = z.cell[i] as number;
   s.zombieCells[c] = (s.zombieCells[c] as number) - 1;
-  s.corpses.add(z.posX[i] as number, z.posY[i] as number, s.outbreak.familyIndex, -1);
+  const kind = z.kind[i] as number;
+  const rise = kind === ZT_FRUITING_BODY ? -1 : s.outbreak.killedRiseTick(s.rng, s.tick);
+  s.corpses.add(z.posX[i] as number, z.posY[i] as number, s.outbreak.familyIndex, rise);
   s.outbreak.onZombieKilled(i, s.tick);
   z.release(i);
   s.counters.zombiesKilled++;
