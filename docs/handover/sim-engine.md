@@ -123,3 +123,8 @@ graph.ts: Brückenstücke enden exakt an Uferpunkten (4 m Überstand nur beim Ma
 - Pilz: Leichen getöteter Zombies werden mit FamilySpec.killedCorpseRiseChance (0,8) nach corpseRiseDelayS zu Fruchtkörpern (GDD 8 „wächst aus Leichen“), Brandmunition verbrennt sie; Fruchtkörper selbst nie. Outbreak.killedRiseTick zieht rng nur bei Chance > 0.
 - Offen: parasitär -> Scharfschützen nicht erreichbar (Durchsatz; Flammen klar vorn), Test als it.fails markiert; Entscheidung Hauptagent.
 - Abweichungen GDD: ABC Reichweite 18/dps 60, Scharfschützen dps 80, Mörser dps 150 r 8 cap 10.
+
+## Nachtrag M6-Konter 2 (parasitär -> Pioniere)
+- Regel: RegimentSpec.sealRadiusM (Pioniere 200). orders/regiments.ts autoSeal: je Regiment der nächste unversiegelte Kanaldeckel im Radius um den Posten, den kein anderes Regiment bearbeitet. Bezahlt wird über sealManhole (SEWER.sealCost), ein Trupp läuft hin, die Arbeit läuft über updateSewer (sealRadiusM, sealS). Danach geht der Trupp zurück auf den Posten. Nur bei Ausbruch mit Route 'sewer'. Neue Hash-Felder sealTarget/sealUnit (erst ab erstem Regiment). Test in families.test.ts (sewer).
+- Szenario: COUNTER_SCENARIO.sewer (parasitär): Die Menschen-Horde steigt aus offenen Kanaldeckeln ≤ 130 m vom Posten, bei allen versiegelt bleibt sie unten. Tiere kommen über Land. Wellen ab 120 s, jeder Mix bekommt 600 Reserve dazu, Verbrauchtes zählt als ausgegeben. COUNTER_MIXES jetzt mit 'engineers', mixed unverändert ohne Pioniere.
+- Bench 9,4 -> 11,7 ms: Der Stand vor M6 (05d85cb) misst auf derselben Maschine gleich (11,4 ms). Der Anstieg liegt also an der Maschine, nicht am Code. medium-30k-10k hat keine Einheiten, deshalb wirkt der M6-Kampfcode dort nicht.

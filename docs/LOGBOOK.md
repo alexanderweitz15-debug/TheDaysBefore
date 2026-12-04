@@ -269,3 +269,5 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 01:35 | M6 | hauptagent | ENTSCHEIDUNG | Parasitär-Ziel Pioniere (selbstständiges Kanaldeckel-Versiegeln) im eigenen Szenario; counters.test.ts in SLOW; GDD-Abweichungen in PROPOSALS | docs/DECISIONS.md vitest.config.ts docs/PROPOSALS.md | -
 2026-12-04 01:45 | M6 | hauptagent | COMMIT | Konter-Balance auf main (check sauber, 456 grün, Build ok) | src/sim/ src/data/ bench/ | 9cd0554 a0c723f
 2026-12-04 01:45 | M6 | sim-engine | AUFTRAG | Parasitär: Pioniere versiegeln Kanaldeckel selbstständig, eigenes Szenario; Bench-Anstieg 9,4 auf 11,7 ms prüfen | src/sim/ src/data/ | -
+2026-12-04 02:10 | M6 | sim-engine | FERTIG | Parasitär: Pioniere versiegeln Kanaldeckel selbst, eigenes Szenario, +90 %; Bench-Anstieg = Maschine | src/sim/ src/data/regiments.ts | 458 grün
+2026-12-04 02:10 | M6 | hauptagent | ABNAHME | M6 abgenommen: 5 Familien mit eigenem besten Konter, Mutation reproduzierbar; Bericht docs/progress/M6.md | - | 95d8023
