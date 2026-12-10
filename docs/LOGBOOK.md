@@ -310,3 +310,7 @@ Format: Zeit | Meilenstein | wer | Typ | was | Dateien | Ergebnis
 2026-12-04 09:23 | M5 | sim-engine | FERTIG | Tiere 6 je Ausbruch, Freisetzung nach 120 s, Hund 6 m/s; L2 Ausrottung 2/3 Seeds -> bleibt hold 300 s; Konter halten; Quellbach-Hinweis-Key | src/data/zombies/types.ts src/sim/ | 527 grün
 2026-12-04 09:23 | M5 | hauptagent | ENTSCHEIDUNG | L2 Sieg "Halten 300 s" freigegeben (Wirtschaftslektion, Ausrottung nur 2/3 Seeds); Briefing zeigt Szenario-Hinweis; Bot-Tests in SLOW | src/ui/screens/briefing.tsx vitest.config.ts | -
 2026-12-04 09:32 | M5 | hauptagent | COMMIT | M5d auf main (check, 529 grün, Build ok) | src/ tests/ | cb5c291
+2026-12-04 09:33 | - | hook | KOMPAKT | Kontext kompaktiert, Wiederherstellung nötig | - | -
+2026-12-04 09:33 | M5 | hauptagent | START | Nach Kompaktierung: Plan M5d und GDD 17 M5 gelesen; Durchlauf 4 läuft auf 8098 (9f6214a) | - | -
+2026-12-04 09:33 | M5 | qa-review | AUFTRAG | Abnahme-Durchlauf 4 über UI gegen eingefrorenen Build 9f6214a (L1/L2/Quellbach gewinnen, Niederlage, Pause/Speichern, Briefing-Hinweis, Nacht-Lesbarkeit, Funktexte) | docs/progress/M5.md | -
+2026-12-04 09:34 | M8 | hauptagent | PLAN | M8 festgelegt: Funk mit Regimentern (Melder, Autonomie), Sektoren/Aufgeben/Gegenstoß, echte Evakuierung (Schutzzone nur per Szenario-Flag), Rückeroberungs-Modus; Core-Ausnahme für sim-engine | docs/plans/M8.md | -
